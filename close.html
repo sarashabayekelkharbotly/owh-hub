@@ -695,7 +695,7 @@ function bkTable(rows){
       body+='<tr class="bkg"><td colspan="'+(RF?9:8)+'">'+bkBadge(h,hc,true)+' '+bkBadge(c,cc,true)+'</td></tr>';
       list.forEach(function(s){
         var cx=/cancel/i.test(s.status||''), n=s.nights||0;
-        body+='<tr class="'+(cx?'cx':'')+'"><td class="bg1"><bdi>'+esc(s.guest||'—')+'</bdi>'+(cx?' <span style="color:var(--rr);font-size:9px">cancelled</span>':'')+'<div class="bki">'+bkRef(s)+'</div></td>'+
+        body+='<tr class="'+(cx?'cx':'')+'"><td class="bg1"><bdi>'+esc(s.guest||'—')+'</bdi>'+(cx?' <span style="color:var(--rr);font-size:9px">cancelled</span>':'')+'<div class="bki">'+bkRef(s)+(bkGuests(s)?' · 👥 '+(s.guests||((s.adults||0)+(s.children||0)+(s.infants||0))):'')+'</div></td>'+
           '<td class="bd">'+bkShort(s.checkIn)+'<br>→ '+bkShort(s.checkOut)+'</td><td class="bn">'+n+'</td>'+
           num(s.gross)+num(s.comm+s.charge)+num(s.vat)+(RF?'<td class="bn"'+(s.refund>0.005?' style="color:#c0392b;font-weight:700" title="'+esc(s.refundNote||'')+'"':'')+'>'+(s.refund>0.005?bkMoney(-s.refund):'')+'</td>':'')+num(bkNet(s))+num(cx?null:bkAdr(s.allIn-s.other,n))+'</tr>';
       });
@@ -734,6 +734,24 @@ function bkTableRev(rows){
   body+=sumRow('Σ ALL',bkSum(rows),'bkgt');
   return '<div class="card" style="padding:6px 4px"><table class="bkT"><thead><tr><th style="text-align:left">Guest · ref</th><th style="text-align:left">Stay</th><th>Nights</th><th>ADR</th><th>Revenue</th></tr></thead><tbody>'+body+'</tbody></table></div>';
 }
+/* THE GUEST, FROM THE BOOKING AND FROM COMMS (Sarah 2026-11-23) — how many, and everything Comms gathered: names, language, gender,
+   requests, arrival / agreed check-out, the handover note to Dani and every note */
+function bkGuests(s){ var p=[]; if(s.adults) p.push(s.adults+' adult'+(s.adults===1?'':'s')); if(s.children) p.push(s.children+' child'+(s.children===1?'':'ren')); if(s.infants) p.push(s.infants+' infant'+(s.infants===1?'':'s'));
+  return p.length?p.join(' · '):(s.guests?s.guests+' guest'+(s.guests===1?'':'s'):''); }
+function bkComms(s){
+  var c=s.comms; if(!c) return '';
+  var L=[], dm=function(d){ d=String(d||''); return /^\d{4}-\d{2}-\d{2}/.test(d)?bkShort(d.slice(0,10)):d; };
+  var G={m:'man',f:'woman',g:'group / family'};
+  if((c.nameEn&&c.nameEn!==s.guest)||c.nameAr) L.push('👤 '+esc(c.nameEn||s.guest||'')+(c.nameAr?' · <bdi>'+esc(c.nameAr)+'</bdi>':'')+(c.nameEn&&c.nameEn!==s.guest?' <span class="muted">(booked as '+esc(s.guest||'')+')</span>':''));
+  if(c.lang||c.gender) L.push((c.lang?'🌐 '+esc(c.lang):'')+(c.lang&&c.gender?' · ':'')+(c.gender?'⚥ '+esc(G[c.gender]||c.gender):''));
+  if(c.requests) L.push('📌 '+esc(c.requests));
+  if(c.arrival){ var a=String(c.arrival).split('|'); L.push('🛬 arrives '+(a[1]?dm(a[1])+' ':'')+esc(a[0])); }
+  if(c.checkout){ var k=String(c.checkout).split(' '); L.push('🛫 leaves '+(k.length>1?dm(k[0])+' '+esc(k[1]):esc(k[0]))); }
+  if(c.handover) L.push('🤝 handover: '+esc(c.handover));
+  (c.notes||[]).forEach(function(n){ L.push('📝 <span class="muted">'+esc(dm(n.at))+(n.by?' · '+esc(n.by):'')+'</span> '+esc(n.text)); });
+  if(!L.length) return '';
+  return '<div style="margin-top:6px;background:#f6f8fb;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:11.5px;line-height:1.55"><div style="font-weight:800;font-size:10.5px;color:var(--soft);margin-bottom:2px">FROM COMMS</div>'+L.map(function(x){ return '<div>'+x+'</div>'; }).join('')+'</div>';
+}
 function bkCards(rows){
   var cards=rows.map(function(s){
     var cx=/cancel/i.test(s.status||''), n=s.nights||0, ch=bkChOf(s.portal);
@@ -743,12 +761,12 @@ function bkCards(rows){
     return '<div class="bkc'+(cx?' cx':'')+'" style="border-left:5px solid '+bkHomeColor(s.flat)+'">'+
       '<div class="bkh"><span>'+bkBadge(s.flat,bkHomeColor(s.flat),true)+' '+bkBadge(ch,BK_CH[ch]||'#8a8a8a',true)+'</span>'+(cx?'<span style="color:var(--rr);font-size:11px;font-weight:700">cancelled</span>':'')+'</div>'+
       '<div style="margin-top:4px"><b style="font-size:13px;unicode-bidi:isolate">'+esc(s.guest||'—')+'</b></div>'+
-      '<div class="bkd">'+bkShort(s.checkIn)+' → '+bkShort(s.checkOut)+' · '+n+' night'+(n===1?'':'s')+' <span class="muted">· booked '+bkShort(s.booked)+'</span></div>'+
+      '<div class="bkd">'+bkShort(s.checkIn)+' → '+bkShort(s.checkOut)+' · '+n+' night'+(n===1?'':'s')+(bkGuests(s)?' · 👥 '+bkGuests(s):'')+' <span class="muted">· booked '+bkShort(s.booked)+'</span></div>'+
       '<div class="bki">Smoobu '+esc(s.smoobu||s.id||'—')+' · ref <b style="color:var(--ink)">'+esc(s.conf||'—')+'</b></div>'+
       (s.revIn!==undefined?'<div style="margin-top:6px;background:#fbf7f7;border:1px solid var(--line);border-radius:8px;padding:5px 8px">Revenue in this period: <b>'+s.nIn+' of '+n+' nights · $'+bkMoney(s.revIn)+' · ADR $'+bkMoney(s.nIn?s.revIn/s.nIn:null)+'</b></div>':'')+
       '<div class="bkm">'+r('Gross',bkMoney(s.gross))+r('Gross/night',bkMoney(gpn))+r('Commission',bkMoney(s.comm))+r('Pay charge',bkMoney(s.charge))+r('VAT',bkMoney(s.vat))+(s.refund>0.005?r('Guest refund',bkMoney(-s.refund)):'')+r('Net',bkMoney(bkNet(s)))+
         (s.other?r('Other',bkMoney(s.other)):'')+r('All-in',bkMoney(s.allIn))+r('ADR',bkMoney(epn))+'</div>'+
-      (rm?'<div class="bkr">Revenue: '+rm+'</div>':'')+'</div>';
+      (rm?'<div class="bkr">Revenue: '+rm+'</div>':'')+bkComms(s)+'</div>';
   }).join('');
   return '<div class="bkgrid">'+cards+'</div>';
 }
