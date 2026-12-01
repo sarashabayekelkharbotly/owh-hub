@@ -1032,11 +1032,20 @@ function saveRecurring(){
   var dd={}; [['r17b','r17b'],['smoobu','smoobu'],['chm','chm'],['amal','amal'],['emad','emad'],['grdn','grdn']]
     .forEach(function(p){ var v=g('rcday_'+p[0]); if(v!=='')dd[p[1]]=Number(v); });
   Object.keys(RECUR.rent||{}).forEach(function(f){ var v=g('rcday_rent_'+f); if(v!=='')dd['rent|'+f]=Number(v); });
+  /* ONLY WHAT WAS CHANGED ON SCREEN (Sarah 2026-12-01): the panel can open on an older stored copy of the month; on 26/11 its set-up
+     field came up empty and Save sent the empty field — which means «delete» — so Heba's 890,430.52 EGP set-up vanished. The go-live
+     month, the commencement date and the set-up are now sent only when the field differs from what the panel was opened with. */
+  var R0=RECUR||{}, su0=R0.partnerSetupVW1||{}, chg=function(id,was){ var e=document.getElementById(id); return !!e && e.value.trim()!==String(was==null?'':was); };
+  var opsStartV=chg('rcopsstart',R0.opsStartVW1||'')?g('rcopsstart'):undefined;
+  var pStartV=chg('rcpstart',R0.partnerStartVW1||'')?g('rcpstart'):undefined;
+  var suChanged=chg('rcsuamt',su0.amount!=null?su0.amount:'')||chg('rcsudate',su0.date||R0.partnerStartVW1||'')||(document.getElementById('rcsucur')&&g('rcsucur')!==(su0.currency==='USD'?'USD':'EGP'));
+  var suV=suChanged?(g('rcsuamt')===''?'':JSON.stringify({amount:Number(g('rcsuamt').replace(/,/g,'')),currency:g('rcsucur'),date:g('rcsudate')})):undefined;
+  if(suV===''&&su0.amount!=null&&!confirm('Remove VW1’s set-up ('+su0.amount+' '+(su0.currency||'EGP')+')? Heba’s page will stop showing it.')){ document.getElementById('rcmsg').textContent='not saved'; return; }
   document.getElementById('rcmsg').textContent='saving…';
   api('props_set_recurring',{month:MONTH,user:(ME&&ME.user)||'',rent:JSON.stringify(rent),
       rent17b:g('rc17b'),ops:g('rcops'),landline:g('rcll'),subEur:g('rceur'),subRate:g('rcrate'),
-      chmEgp:g('rcchm'),amal:g('rcamal'),grdn:g('rcgrdn'),opsStart:g('rcopsstart'),partnerStart:(document.getElementById('rcpstart')?g('rcpstart'):undefined),
-      partnerSetup:(document.getElementById('rcsuamt')?(g('rcsuamt')===''?'':JSON.stringify({amount:Number(g('rcsuamt').replace(/,/g,'')),currency:g('rcsucur'),date:g('rcsudate')})):undefined),dueDays:JSON.stringify(dd)})
+      chmEgp:g('rcchm'),amal:g('rcamal'),grdn:g('rcgrdn'),opsStart:opsStartV,partnerStart:pStartV,
+      partnerSetup:suV,dueDays:JSON.stringify(dd)})
     .then(function(j){ if(!j||!j.ok)throw new Error(j&&j.error||'bad');
       RECUR=j.recurring; renderRecurring();
       document.getElementById('rcmsg').textContent='saved ✓ — refresh to see the P&L follow';
