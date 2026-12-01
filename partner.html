@@ -657,6 +657,8 @@ function render(){
     } else if(SUB==='settle'){
       vb+='<div class="card">';
       if(cm.projected) vb+='<p class="note" style="margin:0 0 8px;background:#fdf6e3;border-radius:8px;padding:6px 9px"><b>Projected</b> — '+monLabel(MONTH)+' has not happened yet. This settlement is worked out from the bookings and the costs already registered, carried on from where your balance stands today; it changes as new bookings and costs come in.</p>';
+      /* the RUNNING month (Sarah 2026-12-01): its bookings are in but most of its costs are not — say so, as the projected months do */
+      else if(cm.status!=='final') vb+='<p class="note" style="margin:0 0 8px;background:#fdf6e3;border-radius:8px;padding:6px 9px"><b>In progress</b> — '+monLabel(MONTH)+' is not closed yet. Its bookings are counted but many of its costs are still to come, so the float and balance below are not final; they settle when the month is closed.</p>';
       if(cm.led){
         var pbF=cm.led.target>0?Math.max(0,Math.min(100,100*cm.led.floatAfter/cm.led.target)):0;
         vb+='<h3>Security float <span class="muted" style="float:right">'+mv(cm.led.floatAfter)+' of '+mv(cm.led.target)+'</span></h3><div class="pbar"><i style="width:'+pbF.toFixed(0)+'%"></i></div>';
