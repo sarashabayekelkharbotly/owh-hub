@@ -1025,13 +1025,18 @@ function renderRecurring(){
     '<table style="font-size:12.5px">'+rows+'</table>'+
     '<div class="btnrow" style="margin-top:8px"><button class="btn sec" onclick="saveRecurring()">Save</button><span class="muted" id="rcmsg"></span></div>'+
     '<div class="legend">Carried forward each month automatically. To correct a figure as of a given month: open that month, change it, Save — that month and every later month follow; earlier months are never touched. A figure marked ✓ paid is already a confirmed payment — fix it in WeShare and the next months carry the corrected figure. Each row’s <b>day</b> is its payment day: the WeShare card carries that date and sits folded under “Upcoming” until it arrives; changing a day moves this month’s still-pending card and every later month. Rent, Smoobu, Amal, Dani, the gardener and Emad’s card (ops fee × flats) also appear in WeShare as pending cards to confirm who paid; the landline appears there on its quarterly due date. A card already confirmed ✓ is a record of money that moved — fix those in WeShare itself. 17B’s rent income also lands in WeShare each month as a confirmed record: Khaled received it, it is Sarah’s, and he pays Zayed 2000’s rent from it (that card defaults to him as payer).</div></div>';
+  el.querySelectorAll('input,select').forEach(function(i){ i.dataset.v0=i.value.trim(); });   // what the panel opened with — Save sends only what differs (2026-12-01)
 }
 function saveRecurring(){
-  var rent={}; Object.keys(RECUR.rent||{}).forEach(function(f){ var e=document.getElementById('rc_'+f); if(e)rent[f]=e.value.trim(); });
   var g=function(id){ var e=document.getElementById(id); return e?e.value.trim():''; };
+  /* EVERY FIELD, ONLY IF CHANGED (Sarah 2026-12-01): an unchanged field is sent empty, and empty means «leave it» on the server —
+     so a panel opened on an older stored copy can never write its old figures back over the real ones */
+  var gc=function(id){ var e=document.getElementById(id); if(!e) return ''; var v=e.value.trim(); return v!==(e.dataset.v0==null?'':e.dataset.v0)?v:''; };
+  var rent={}; Object.keys(RECUR.rent||{}).forEach(function(f){ var v=gc('rc_'+f); if(v!=='')rent[f]=v; });
   var dd={}; [['r17b','r17b'],['smoobu','smoobu'],['chm','chm'],['amal','amal'],['emad','emad'],['grdn','grdn']]
-    .forEach(function(p){ var v=g('rcday_'+p[0]); if(v!=='')dd[p[1]]=Number(v); });
-  Object.keys(RECUR.rent||{}).forEach(function(f){ var v=g('rcday_rent_'+f); if(v!=='')dd['rent|'+f]=Number(v); });
+    .forEach(function(p){ var v=gc('rcday_'+p[0]); if(v!=='')dd[p[1]]=Number(v); });
+  Object.keys(RECUR.rent||{}).forEach(function(f){ var v=gc('rcday_rent_'+f); if(v!=='')dd['rent|'+f]=Number(v); });
+  var subEurV=gc('rceur'), subRateV=gc('rcrate'); if(subEurV!==''||subRateV!==''){ subEurV=g('rceur'); subRateV=g('rcrate'); }   // the Smoobu pair travels together
   /* ONLY WHAT WAS CHANGED ON SCREEN (Sarah 2026-12-01): the panel can open on an older stored copy of the month; on 26/11 its set-up
      field came up empty and Save sent the empty field — which means «delete» — so Heba's 890,430.52 EGP set-up vanished. The go-live
      month, the commencement date and the set-up are now sent only when the field differs from what the panel was opened with. */
@@ -1043,9 +1048,9 @@ function saveRecurring(){
   if(suV===''&&su0.amount!=null&&!confirm('Remove VW1’s set-up ('+su0.amount+' '+(su0.currency||'EGP')+')? Heba’s page will stop showing it.')){ document.getElementById('rcmsg').textContent='not saved'; return; }
   document.getElementById('rcmsg').textContent='saving…';
   api('props_set_recurring',{month:MONTH,user:(ME&&ME.user)||'',rent:JSON.stringify(rent),
-      rent17b:g('rc17b'),ops:g('rcops'),landline:g('rcll'),subEur:g('rceur'),subRate:g('rcrate'),
-      chmEgp:g('rcchm'),amal:g('rcamal'),grdn:g('rcgrdn'),opsStart:opsStartV,partnerStart:pStartV,
-      partnerSetup:suV,dueDays:JSON.stringify(dd)})
+      rent17b:gc('rc17b'),ops:gc('rcops'),landline:gc('rcll'),subEur:subEurV,subRate:subRateV,
+      chmEgp:gc('rcchm'),amal:gc('rcamal'),grdn:gc('rcgrdn'),opsStart:opsStartV,partnerStart:pStartV,
+      partnerSetup:suV,dueDays:Object.keys(dd).length?JSON.stringify(dd):''})
     .then(function(j){ if(!j||!j.ok)throw new Error(j&&j.error||'bad');
       RECUR=j.recurring; renderRecurring();
       document.getElementById('rcmsg').textContent='saved ✓ — refresh to see the P&L follow';
