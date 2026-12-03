@@ -443,6 +443,9 @@ function initControls(){
   /* default to the CURRENT month, not the last one on file — bookings pull future months open now
      (v152) and "last" jumped to December (2026-08-26). Future months stay reachable in the picker. */
   function defMonth(ms){ var cm=(DATA.meta&&DATA.meta.currentMonth)||'';
+    /* LAST MONTH FIRST WHILE IT IS STILL OPEN (Sarah 2026-12-03): a month is closed in the first days of the next, but Close opened on
+       the new month — so only December's closing rate showed and November's looked gone. Until last month is final, open on it. */
+    var pmD=cm?prevMonth(cm):''; if(pmD&&ms.indexOf(pmD)>-1&&((DATA.pnl[FLAT]||{})[pmD]||{}).status!=='final') return pmD;
     if(ms.indexOf(cm)>-1) return cm;
     var past=ms.filter(function(m){return !cm||m<=cm;}); return past.length?past[past.length-1]:ms[ms.length-1]; }
   var months=monthsFor(FLAT); MONTH=(MONTH&&months.indexOf(MONTH)>-1)?MONTH:defMonth(months);
