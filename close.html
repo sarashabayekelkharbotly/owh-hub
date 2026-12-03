@@ -1162,8 +1162,15 @@ function saveFx(){
   writeCall('props_set_fx',{month:MONTH,rate:rate}).then(function(j){
     FXSAVED[MONTH]=parseFloat(rate);
     var f=(j.result&&j.result.followed)||[];
-    FXMSG='saved ✓ '+MONTH+' = '+rate+(f.length?' · carried into '+f.join(', '):'');
-    boot();
+    /* SHOW IT NOW (2026-12-03): the server answers as soon as the rate is stored and rebuilds behind — so the screen converts at the new
+       rate at once (this month + the carried months that followed it), and quietly reloads the rebuilt figures a few seconds later */
+    try{ var FXm=DATA.meta.fx=DATA.meta.fx||{}; FXm.byMonth=FXm.byMonth||{}; FXm.carried=FXm.carried||{};
+      [MONTH].concat(f).forEach(function(mo){ FXm.byMonth[mo]=parseFloat(rate); }); delete FXm.carried[MONTH];
+      if(MONTH===(DATA.meta.currentMonth||'')){ FXm.current=parseFloat(rate); FXm.isCurrentMonthSet=true; }
+      __rateCache={}; }catch(e){}
+    FXMSG='saved ✓ '+MONTH+' = '+rate+(f.length?' · carried into '+f.join(', '):'')+' · figures refreshing…';
+    render();
+    setTimeout(function(){ FXMSG='saved ✓ '+MONTH+' = '+rate+(f.length?' · carried into '+f.join(', '):''); boot(); }, 8000);
   }).catch(function(e){ if(btn)btn.disabled=false; if(msg)msg.textContent='failed: '+(e.message||e); });
 }
 /* laundry readiness — fetched once per month, cached; the checklist and Mark-final read it */
