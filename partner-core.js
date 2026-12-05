@@ -105,7 +105,8 @@ var PC = (function () {
               openBal: openBal, prep: prep, balAfter: pl.balanceAfter, floatOpen: r2(pl.floatAfter - (pl.floatRetained || 0) + (pl.floatDrawn || 0)),
               floatAfter: pl.floatAfter, target: pl.floatTarget, paid: pl.paidToDate || 0, still: pl.outstanding || 0 };
     }
-    return { ym: ym, r: r, rate: rate, status: r.status, projected: !!(pl && pl.projected), closedAt: r.closedAt || null, pct: pv.managementFeePct || 0,
+    var prevRate = pr ? (+bmR[all[i - 1]] > 0 ? +bmR[all[i - 1]] : rateOf(D, pr)) : null;   // last month's rate — the FX line on what is carried (2026-12-05)
+    return { ym: ym, r: r, rate: rate, prevRate: prevRate, status: r.status, projected: !!(pl && pl.projected), closedAt: r.closedAt || null, pct: pv.managementFeePct || 0,
              k: { stays: done, turn: turnoversOf(D, f, ym), nights: nights, nightsAdr: nightsAdr, occ: avail ? nights / avail : 0, availDays: avail, adr: nightsAdr ? E / nightsAdr : null },
              v: { G: G, F: G - N, adj: E - N, E: E, O: O, T: T, fee: fee, share: T - fee, ret: ret, res: res, costs: (T - fee) - res },
              cost: cost, costNative: costNative, led: led, setup: su };
@@ -125,7 +126,8 @@ var PC = (function () {
   /* The rows kept in the BRIEF table (Statistics): the operational KPIs, the statement without its breakdowns, and the settlement's end results. */
   var BRIEF = { stays: 1, turn: 1, nights: 1, occ: 1, adr: 1, fx: 1, net: 1, fee: 1, share: 1, ret: 1, costs: 1, res: 1, bal: 1, f_after: 1, p_pay: 1, p_paid: 1, p_still: 1 };
   function rowDefs(models, opts) {
-    var rows = rowDefsFull(models);
+    var cur = (opts && opts.cur) || (typeof window !== 'undefined' && window.CUR) || 'USD';   // the page's own USD/EGP switch, unless told
+    var rows = rowDefsFull(models, cur === 'EGP');
     if (!(opts && opts.brief)) return rows;
     var out = [], pendingSec = null;
     rows.forEach(function (d) {
@@ -136,8 +138,14 @@ var PC = (function () {
     });
     return out;
   }
-  function rowDefsFull(models) {
+  function rowDefsFull(models, egp) {
     var ms = models.filter(Boolean), pct = ms.length ? ms[ms.length - 1].pct : 0;
+    /* FX REVALUATION OF WHAT IS CARRIED (Sarah 2026-12-05, Ahmed's 3,000 → 3,195): the balance and the float are kept in USD (the agreement's
+       currency). In EGP each month is shown at its own rate, so last month's closing figure re-appears at THIS month's rate — the brought-forward
+       is shown at last month's rate (= last month's closing, as printed) and the difference gets its own line, so the EGP view adds up. The
+       renderers multiply by this month's rate, so the EGP-only values are handed over as USD-at-this-month's-rate. */
+    var carriedAtPrev = function (usd, m) { return (egp && m.prevRate) ? usd * m.prevRate / m.rate : usd; };
+    var carriedFx = function (usd, m) { return (egp && m.prevRate) ? usd * (m.rate - m.prevRate) / m.rate : 0; };
     var any = function (fn) { return ms.some(fn); };
     var L = function (fn) { return function (m) { return m.led ? fn(m.led) : null; }; };
     var rows = [];
@@ -172,7 +180,8 @@ var PC = (function () {
       rows.push({ id: 's_drawn', label: 'of the shortfall, covered by the float', cls: 'sub', t: 'm', get: L(function (l) { return -l.drawn; }) });
       rows.push({ id: 's_pay', label: 'payable to you', cls: 'sub', t: 'm', get: L(function (l) { return l.payable; }) });
       rows.push({ sub: '2 · Your balance with OWH (minus = owed to OWH)' });
-      rows.push({ id: 'b_open', label: 'brought forward', t: 'm', get: L(function (l) { return l.openBal; }) });
+      rows.push({ id: 'b_open', label: egp ? 'brought forward (last month\'s closing, at its rate)' : 'brought forward', t: 'm', get: function (m) { return m.led ? carriedAtPrev(m.led.openBal, m) : null; } });
+      if (egp) rows.push({ id: 'b_fx', label: 'FX revaluation — the USD balance at this month\'s rate', t: 'm', get: function (m) { return m.led ? carriedFx(m.led.openBal, m) : null; } });
       rows.push({ id: 'b_prep', label: 'your prepayments received', t: 'm', get: L(function (l) { return l.prep; }) });
       if (any(function (m) { return m.led && m.led.setup > 0.005; }))
         rows.push({ id: 'b_setup', label: 'set-up costs paid by OWH before the launch', t: 'm', get: L(function (l) { return l.setup ? -l.setup : null; }) });
@@ -181,7 +190,8 @@ var PC = (function () {
       rows.push({ id: 'b_applied', label: 'from the month result', t: 'm', get: L(function (l) { return l.applied; }) });
       rows.push({ id: 'bal', label: 'Balance after the month', cls: 'net', t: 'm', get: L(function (l) { return l.balAfter; }) });
       rows.push({ sub: '3 · Security float (target ' + (ms.length && ms[ms.length - 1].led ? '$' + Math.round(ms[ms.length - 1].led.target) : '') + ')' });
-      rows.push({ id: 'f_open', label: 'brought forward', t: 'm', get: L(function (l) { return l.floatOpen; }) });
+      rows.push({ id: 'f_open', label: egp ? 'brought forward (last month\'s closing, at its rate)' : 'brought forward', t: 'm', get: function (m) { return m.led ? carriedAtPrev(m.led.floatOpen, m) : null; } });
+      if (egp) rows.push({ id: 'f_fx', label: 'FX revaluation — the USD float at this month\'s rate', t: 'm', get: function (m) { return m.led ? carriedFx(m.led.floatOpen, m) : null; } });
       rows.push({ id: 'f_ret', label: 'retained from the month result', t: 'm', get: L(function (l) { return l.retained; }) });
       rows.push({ id: 'f_drawn', label: 'drawn to cover a shortfall', t: 'm', get: L(function (l) { return -l.drawn; }) });
       rows.push({ id: 'f_after', label: 'Float after the month', cls: 'net', t: 'm', get: L(function (l) { return l.floatAfter; }) });
@@ -203,7 +213,7 @@ function xlDate(ymd){ var m=(ymd||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return 
    Sheets: Statement by month (every figure a formula) · Cost entries · Bookings · Monthly figures (the month's rate and the few figures that
    come from elsewhere: turnovers, P&L other revenue and adjustments, prepayments, payouts, the balances before the first month, launch). */
 function buildWorkbook(E,D,f,flat,CUR,ms){
-  var models=ms.map(function(m){ return model(D,f,m); }).filter(Boolean), defs=rowDefs(models);
+  var models=ms.map(function(m){ return model(D,f,m); }).filter(Boolean), defs=rowDefs(models,{cur:CUR});
   var RED='FFCC5F5F', BLUSH='FFF9F0F0', LINE='FFECDEDE', GREY='FF6B6B6B', SOFT='FF7A6A6A', INK='FF1A1A1A', AMBER='FFFDF1D8', GOLD='FFB8860B';
   var MONEY=CUR==='USD'?'#,##0.00;[Red]-#,##0.00;"–"':'#,##0;[Red]-#,##0;"–"', USDF='#,##0.00;[Red]-#,##0.00;"–"';
   var fill=function(a){ return {type:'pattern',pattern:'solid',fgColor:{argb:a}}; };
@@ -333,7 +343,9 @@ function buildWorkbook(E,D,f,flat,CUR,ms){
       var led=!!m.led, fx=null;
       // the settlement's pieces, in the statement's currency
       var setupX='-'+costUSD(mlab,RATE(i),'Set-up → your balance')+X, rvX='SUMIFS('+BK+'!M:M,'+BK+'!F:F,">="&'+dt(m.ym)+','+BK+'!F:F,"<"&'+dt(m.ym,1)+')'+X, prepX=IN('prep',i)+X;
-      var G=at('res'), L='('+at('b_open')+'+'+prepX+'+'+setupX+'+'+rvX+')', fO=at('f_open'), T=TGT+X;
+      var bO=ROW.b_fx?'('+at('b_open')+'+'+at('b_fx')+')':at('b_open'), G=at('res'), L='('+bO+'+'+prepX+'+'+setupX+'+'+rvX+')', fO=ROW.f_fx?'('+at('f_open')+'+'+at('f_fx')+')':at('f_open'), T=TGT+X;
+      /* EGP: what is carried comes in as last month's closing (as printed), and its FX revaluation at this month's rate is its own line (2026-12-05) */
+      var carried=function(id,openRef){ return i===0 ? openRef+X : Cp+ROW[id]; }, carriedFx=function(id){ return i===0 ? '0' : Cp+ROW[id]+'/'+RATE(i-1)+'*'+RATE(i)+'-'+Cp+ROW[id]; };
       switch(d.id){
         case 'stays': fx='COUNTIFS('+BK+'!F:F,">="&'+dt(m.ym)+','+BK+'!F:F,"<"&'+dt(m.ym,1)+','+BK+'!F:F,"<="&'+ASOF+','+BK+'!F:F,">"&'+LAUNCH+','+BK+'!C:C,"<>*ancel*")'; break;
         case 'turn': fx=IN('turn',i); break;
@@ -353,11 +365,13 @@ function buildWorkbook(E,D,f,flat,CUR,ms){
         case 'res': fx=at('share')+'-'+at('costs'); break;
         // ---- the settlement (clause 7) ----
         case 's_res': fx=led?G:null; break;
-        case 'b_open': fx=led?conv('bal',MF+'!$B$12'):null; break;
+        case 'b_open': fx=led?(ROW.b_fx?carried('bal',MF+'!$B$12'):conv('bal',MF+'!$B$12')):null; break;
+        case 'b_fx': fx=led?carriedFx('bal'):null; break;
         case 'b_prep': fx=led?prepX:null; break;
         case 'b_setup': fx=led?setupX:null; break;
         case 'b_rv': fx=led?rvX:null; break;
-        case 'f_open': fx=led?conv('f_after',MF+'!$B$13'):null; break;
+        case 'f_open': fx=led?(ROW.f_fx?carried('f_after',MF+'!$B$13'):conv('f_after',MF+'!$B$13')):null; break;
+        case 'f_fx': fx=led?carriedFx('f_after'):null; break;
         case 's_applied': case 'b_applied':
           fx=led?'IF('+G+'>=0,MIN('+G+',MAX(0,-'+L+')),-MIN(MAX(0,'+L+'),-'+G+')-MAX(0,-'+G+'-MAX(0,'+L+')-'+fO+'))':null; break;
         case 's_ret': case 'f_ret': fx=led?'IF('+G+'>=0,MIN('+G+'-'+at('s_applied')+',MAX(0,'+T+'-'+fO+')),0)':null; break;

@@ -121,7 +121,7 @@ select{font-family:inherit;font-size:12px;border:1px solid var(--line);border-ra
 </nav>
 
 <script src="auth.js?v=c5d7281b"></script>
-<script src="partner-core.js?v=21"></script>
+<script src="partner-core.js?v=22"></script>
 <script>
 /* SCREEN 6 — Partner, this month. Built to the mock-up (OWH_final_2.html §6):
    4 KPIs · the month's stays · statement with this month beside last month · drill-down per cost line.
@@ -472,16 +472,21 @@ function balWords(v,r){ var s=sym()+fmt(conv(Math.abs(v),'USD',r));
 function balanceBreakdown(upTo){
   var f=myFlat(), byM=(DATA.pnl&&DATA.pnl[f])||{};
   var ms=Object.keys(byM).sort().filter(function(m){ return m<=upTo && byM[m].partnerLedger; });
-  var prev=0, out='', R=function(a,b,cls){ return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+a+'</td><td style="text-align:right;white-space:nowrap">'+b+'</td></tr>'; };
+  var prev=0, prevRec=null, out='', R=function(a,b,cls){ return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+a+'</td><td style="text-align:right;white-space:nowrap">'+b+'</td></tr>'; };
   var S=function(v,r){ return (v>0.005?'+ ':(v<-0.005?'− ':''))+sym()+fmt(conv(Math.abs(v),'USD',r)); };      // signed, in the chosen currency
   ms.forEach(function(m){
     var r=byM[m], pl=r.partnerLedger, rev=(r.revenue&&r.revenue.total)||0, opening=prev, prep=pl.prepay||0, res=pl.monthResult||0;
     var adj=Math.round((pl.balanceAfter-opening-prep-res)*100)/100;
-    prev=pl.balanceAfter;
+    var pRec=prevRec; prev=pl.balanceAfter; prevRec=r;
     var costs=(r.costs||[]).filter(function(c){ return c.amount; });
     if(!prep && !rev && !costs.length && Math.abs(adj)<0.005 && Math.abs(res)<0.005) return;     // a month that moved nothing says nothing
     out+='<tr class="foot"><td colspan="2">'+monLabel(m)+'</td></tr>';
-    if(Math.abs(opening)>0.005) out+=R('brought forward',S(opening,r));
+    /* in EGP the brought-forward is last month's closing as printed, and the FX revaluation of the USD balance is its own line (2026-12-05) */
+    if(Math.abs(opening)>0.005){
+      if(CUR==='EGP'&&pRec){ out+=R('brought forward',S(opening,pRec));
+        var fxd=conv(opening,'USD',r)-conv(opening,'USD',pRec);
+        if(Math.abs(fxd)>=0.5) out+=R('FX revaluation — the USD balance at '+monShort(m)+'’s rate',(fxd>0?'+ ':'− ')+sym()+fmt(Math.abs(fxd))); }
+      else out+=R('brought forward',S(opening,r)); }
     if(prep) out+=R('your prepayments received',S(prep,r));
     if(rev) out+=R('revenue',S(rev,r));
     costs.forEach(function(c){
