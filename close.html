@@ -546,8 +546,8 @@ function bkView(){
   return '<div class="card"><h1 style="font-size:14px;margin:0 0 6px">Bookings</h1><p class="sub">USD · '+(rc?'sorted by the date the money lands, then bank':'sorted by home, then channel, then date')+'</p>'+chips+
     '<div class="bkf"><span class="seg"><button class="'+(f.money==='rev'||!f.money?'on':'')+'" onclick="bkMoneyMode(\'rev\')">Revenue</button><button class="'+(f.money==='cash'?'on':'')+'" onclick="bkMoneyMode(\'cash\')">Cash received</button><button class="'+(rc?'on':'')+'" onclick="bkMoneyMode(\'recon\')">🏦 Bank reconciliation</button></span>'+
       (rc?'<span class="muted">by the date the money lands</span>':'<select onchange="bkSet(\'basis\',this.value,1)">'+opt('out','by check-out',f.basis)+opt('in','by check-in',f.basis)+opt('booked','by booked date',f.basis)+(f.money==='cash'?'':opt('rev','by revenue month',f.basis))+'</select>')+
-      '<input type="month" id="bk_month" value="'+esc(f.month)+'" onchange="bkSet(\'month\',this.value)">'+
-      '<input type="date" id="bk_from" value="'+esc(f.from)+'" onchange="bkSet(\'from\',this.value)"><span class="muted">→</span><input type="date" id="bk_to" value="'+esc(f.to)+'" onchange="bkSet(\'to\',this.value)"></div>'+
+      '<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-wrap:nowrap"><input type="month" id="bk_month" value="'+esc(f.month)+'" onchange="bkSet(\'month\',this.value)">'+
+      '<input type="date" id="bk_from" value="'+esc(f.from)+'" onchange="bkSet(\'from\',this.value)"><span class="muted">→</span><input type="date" id="bk_to" value="'+esc(f.to)+'" onchange="bkSet(\'to\',this.value)"></span></div>'+
     '<div class="bkf"><input id="bk_q" value="'+esc(f.q)+'" placeholder="guest · phone · booking ID" oninput="bkSet(\'q\',this.value)" style="flex:1;min-width:150px">'+
       '<label class="muted"><input type="checkbox"'+(f.canc?' checked':'')+' onchange="bkSet(\'canc\',this.checked,1)"> show cancelled</label>'+
       '<span class="seg"><button class="'+(BK_LAYOUT==='table'?'on':'')+'" onclick="bkLay(\'table\')">Table</button><button class="'+(BK_LAYOUT==='cards'?'on':'')+'" onclick="bkLay(\'cards\')">Cards</button></span>'+
@@ -740,6 +740,8 @@ function bkReconRows(){
   }).sort(function(a,b){ return a.payDate<b.payDate?-1:a.payDate>b.payDate?1:(a.bank<b.bank?-1:a.bank>b.bank?1:(fo.indexOf(a.flat)-fo.indexOf(b.flat)||
     (String(a.grp||'~')<String(b.grp||'~')?-1:String(a.grp||'~')>String(b.grp||'~')?1:(a.ord||0)-(b.ord||0)))); });   // a booking, then its other revenue right under it
 }
+function bkReconChips(x){ var c=function(t,bg,fg){ return '<span style="display:inline-block;white-space:nowrap;font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:3px;background:'+bg+';color:'+fg+'">'+t+'</span>'; };
+  return (x.awaiting?c('⏳ not in Mercury yet','#fdf1d8','#8a6100'):'')+(x.linked?'':c('not linked','#fbe9e9','#b03030'))+(x.notInHub?c('not in the Hub','#fbe9e9','#b03030'):''); }
 function bkReconMain(x){ return !!(x.s&&!x.o&&!x.notInHub&&(!x.month||x.month===1)&&/^booking|Stripe payout · booking|Stripe · paid, awaiting payout · booking/.test(x.kind)); }
 function bkReconRef(x){ var s=x.s; if(s) return s.conf||(bkChOf(s.portal)==='Direct'?(s.smoobu||s.id||''):''); return x.conf||''; }   // a Direct booking's reference is its Smoobu number
 function bkWhat(x){   // plain words: Booking · Booking, month 2 of 3 · Other revenue — extra service · Stripe payment not in the Hub
@@ -767,45 +769,94 @@ function bkReconRun(el){
   var th=function(x,al){ return '<th style="text-align:'+(al||'left')+';white-space:nowrap;padding:3px 5px">'+x+'</th>'; }, td=function(x,al){ return '<td style="text-align:'+(al||'left')+';white-space:nowrap;padding:3px 5px">'+x+'</td>'; };
   var tb='<div class="card" style="overflow-x:auto;padding:6px 4px"><table style="font-size:12px;border-collapse:collapse"><thead><tr style="color:#7a6a6a">'+
     th('Lands')+th('Bank')+th('Channel')+th('Home')+th('Guest')+th('Booking ref')+th('Check-in')+th('Check-out')+th('Nights','right')+th('Guests','right')+
-    th('Gross','right')+th('Fees','right')+th('VAT','right')+th('Refund','right')+th('Net','right')+th('ADR','right')+th('What')+th('Lands (USD)','right')+'</tr></thead><tbody>'+
+    th('Gross','right')+th('Fees','right')+th('VAT','right')+th('Refund','right')+th('Net','right')+th('ADR','right')+th('What')+th('Lands (USD)','right')+th('Status')+'</tr></thead><tbody>'+
     rows.map(function(x){ var s=x.s, main=bkReconMain(x), n=s?(s.nights||0):0, g=s?(s.guests||((s.adults||0)+(s.children||0)+(s.infants||0))):0;
       return '<tr style="border-top:1px solid var(--line)">'+td(bkShort(x.payDate))+td(bkBadge(x.bank,BK_BANKC[x.bank]||'#6b7280'))+td(esc(x.channel))+td(bkBadge(x.flat||'—',bkHomeColor(x.flat)))+
         td('<bdi>'+esc(x.guest||'—')+'</bdi>'+(s&&s.review?' <b style="color:#a0346b">'+bkRevLbl(s)+'</b>':''))+td(esc(bkReconRef(x)))+
-        td(s?bkShort(s.checkIn):'')+td(s?bkShort(s.checkOut):'')+td(s?n:'','right')+td(s&&g?g:'','right')+
+        td(s?bkShort(s.checkIn):'')+td(s?bkShort(s.checkOut):'')+td(main?n:'','right')+td(main&&g?g:'','right')+
         td(main?bkMoney(s.gross):'','right')+td(main?bkMoney(s.comm+s.charge):'','right')+td(main?bkMoney(s.vat):'','right')+td(main&&s.refund>0.005?bkMoney(-s.refund):'','right')+
         td(main?bkMoney(bkNet(s)):'','right')+td(main&&n?bkMoney(bkAdr(s.allIn-s.other,n)):'','right')+
-        '<td style="padding:3px 5px" title="'+esc(x.rule||'')+'">'+esc(bkWhat(x))+(x.awaiting?' <b style="color:#b8860b">⏳ not in Mercury yet</b>':'')+(x.linked?'':' <b style="color:var(--rr)">not linked</b>')+'</td>'+
-        td('<b>'+bkMoney(x.amount)+'</b>','right')+'</tr>'; }).join('')+
+        '<td style="padding:3px 5px;white-space:nowrap" title="'+esc(x.rule||'')+'">'+esc(bkWhat(x))+'</td>'+
+        td('<b>'+bkMoney(x.amount)+'</b>','right')+td(bkReconChips(x))+'</tr>'; }).join('')+
     '</tbody></table></div>';
   el.innerHTML=head+tb;
 }
-/* the reconciliation Excel: one row per payment, then EVERYTHING the Bookings table knows about its booking, then the bank totals */
+/* the reconciliation Excel (Sarah 2026-12-09): the partner statement's look (title, red header, blush status row, Calibri, hairlines), the guest in
+   column B with A–B frozen, the booking's money ONLY on its own line (so a column sums to the truth), and a FORMULA wherever there is a sum:
+   guests = adults + children + infants · net = gross − commission − charge − VAT − refund (when that reproduces the recorded net) · earnings =
+   all-in − other services · ADR = earnings ÷ nights · a booking's landing = its net · a Stripe landing = charged − fee · totals by bank (SUMIFS). */
 function bkExcelRecon(){
   var msg=$('#bkxmsg'), rows=bkReconRows(), f=BK_F;
   if(!rows.length){ if(msg) msg.textContent=' nothing to download'; return; }
   if(msg) msg.textContent=' preparing…';
   bkExcelLib(function(ok){
     if(!ok){ if(msg) msg.textContent=' could not load the Excel library'; return; }
-    var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('Bank reconciliation');
-    var cols=[['Lands on',11],['Bank',10],['Line',30],['Amount landing (USD)',14],['When it lands — rule',30],['Home',11],['Channel',11],['Review booking',16],['Guest',24],['Phone',15],
-      ['Smoobu ID',12],['Booking ref',14],['Status',11],['Booked',11],['Check-in',11],['Check-out',11],['Nights',7],['Adults',7],['Children',8],['Infants',7],['Guests',7],
-      ['Gross',11],['Commission',11],['Payment charge',11],['VAT',9],['Guest refund',11],['Net (after refund)',12],['Other services',11],['All-in',11],['Earnings',11],['ADR',9],
-      ['Stripe charged',11],['Stripe fee',10],['Other revenue — what for',20],['Other revenue — note',30],['Linked to a booking',10],['Stripe payout',24]];
-    ws.columns=cols.map(function(c){ return {header:c[0],width:c[1]}; });
-    ws.getRow(1).font={bold:true}; ws.views=[{state:'frozen',ySplit:1}];
-    var dt=function(d){ return d?new Date(d+'T12:00:00Z'):null; };
-    rows.forEach(function(x){ var s=x.s||{}, o=x.o||{}, has=!!x.s, earn=has?(s.allIn-s.other):null, n=has?(s.nights||0):null;
-      ws.addRow([dt(x.payDate),x.bank,bkWhat(x)+(x.awaiting?' (not in Mercury yet)':''),x.amount,x.rule,x.flat||'',x.channel||'',has?bkRevLbl(s):'',x.guest||'',has?(s.phone||''):'',
-        has?(s.smoobu||s.id||''):'',bkReconRef(x),has?(s.status||''):'',has?dt(s.booked):null,has?dt(s.checkIn):null,has?dt(s.checkOut):null,n,
-        has?s.adults:null,has?s.children:null,has?s.infants:null,has?s.guests:null,
-        has?s.gross:null,has?s.comm:null,has?s.charge:null,has?s.vat:null,has?-(s.refund||0):null,has?bkNet(s):null,has?s.other:null,has?s.allIn:null,earn,(has&&n)?Math.round(earn/n*100)/100:null,
-        x.stripeCharged||null,x.stripeFee||null,x.o?(o.cat||''):'',x.o?(o.note||''):'',x.linked?'yes':'NO',x.payout||'']); });
-    ws.addRow([]);
-    var byBank={}; rows.forEach(function(x){ var bk=x.awaiting?'Stripe — awaiting payout':x.bank; byBank[bk]=(byBank[bk]||0)+x.amount; });
-    Object.keys(byBank).sort().forEach(function(b){ var r=ws.addRow(['',b,'Total landing in '+b,Math.round(byBank[b]*100)/100]); r.font={bold:true}; });
-    var tr=ws.addRow(['','','Total',Math.round(rows.reduce(function(a,x){ return a+x.amount; },0)*100)/100]); tr.font={bold:true};
-    [1,14,15,16].forEach(function(c){ ws.getColumn(c).numFmt='yyyy-mm-dd'; });
-    [4,22,23,24,25,26,27,28,29,30,31,32,33].forEach(function(c){ ws.getColumn(c).numFmt='#,##0.00'; });
+    var RED='FFCC5F5F', BLUSH='FFF9F0F0', LINE='FFECDEDE', GREY='FF6B6B6B', INK='FF1A1A1A', AMBER='FFFDF1D8';
+    var fill=function(a){ return {type:'pattern',pattern:'solid',fgColor:{argb:a}}; }, hair={style:'thin',color:{argb:LINE}}, dark={style:'thin',color:{argb:INK}};
+    var MONEY='#,##0.00;[Red]-#,##0.00;"–"', DATE='d mmm yyyy';
+    var wb=new ExcelJS.Workbook(); wb.creator='The Hub · OurWelcomeHome'; wb.created=new Date(); try{ wb.calcProperties.fullCalcOnLoad=true; }catch(e){}
+    var ws=wb.addWorksheet('Bank reconciliation',{views:[{state:'frozen',xSplit:2,ySplit:4}]});
+    // [header, width, kind] — kind: d date · m money · n number · t text
+    var C=[['Lands on',12,'d'],['Guest',26,'t'],['Bank',10,'t'],['What',30,'t'],['Lands (USD)',13,'m'],['Status',22,'t'],['Home',11,'t'],['Channel',11,'t'],['Booking ref',16,'t'],
+      ['Check-in',12,'d'],['Check-out',12,'d'],['Nights',8,'n'],['Adults',8,'n'],['Children',9,'n'],['Infants',8,'n'],['Guests',8,'n'],
+      ['Gross',12,'m'],['Commission',12,'m'],['Payment charge',12,'m'],['VAT',10,'m'],['Guest refund',12,'m'],['Net',12,'m'],['Other services',12,'m'],['All-in',12,'m'],['Earnings',12,'m'],['ADR',10,'m'],
+      ['Stripe charged',12,'m'],['Stripe fee',10,'m'],['Booked',12,'d'],['Phone',16,'t'],['Smoobu ID',12,'t'],['Review booking',16,'t'],['When it lands — rule',36,'t'],['Note',32,'t'],['Stripe payout',26,'t']];
+    var col={}; C.forEach(function(c,i){ col[c[0]]=i+1; });
+    var L=function(name){ var n=col[name], s=''; while(n>0){ var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
+    var NC=C.length;
+    ws.columns=C.map(function(c){ return {width:c[1]}; });
+    ws.mergeCells(1,1,1,8); var t1=ws.getCell(1,1); t1.value='Bank reconciliation'; t1.font={name:'Calibri',size:16,bold:true,color:{argb:RED}}; ws.getRow(1).height=26;
+    ws.mergeCells(2,1,2,12); var t2=ws.getCell(2,1);
+    t2.value='Money landing '+(f.month||((f.from||'…')+' → '+(f.to||'…')))+' · '+(f.bank||'all banks')+(f.flat?' · '+f.flat:'')+' · USD · Airbnb/VRBO check-in + 2 days (28+ nights: monthly) · Booking.com check-out + 2 · Stripe: its payout · Instapay/cash: the day booked · prepared '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+    t2.font={name:'Calibri',size:10,color:{argb:GREY}};
+    var hr=ws.getRow(4); hr.values=C.map(function(c){ return c[0]; }); hr.height=22;
+    hr.eachCell(function(c,n){ c.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(RED); c.alignment={vertical:'middle',horizontal:C[n-1][2]==='t'||C[n-1][2]==='d'?'left':'right',wrapText:true}; });
+    var dt=function(d){ return d?new Date(d+'T12:00:00Z'):null; }, r0=5, r=r0;
+    rows.forEach(function(x){ var s=x.s, main=bkReconMain(x), row=ws.getRow(r), set=function(name,v){ if(v===null||v===undefined||v==='') return; row.getCell(col[name]).value=v; };
+      var F=function(name){ return L(name)+r; };
+      set('Lands on',dt(x.payDate)); set('Guest',x.guest||''); set('Bank',x.bank); set('What',bkWhat(x));
+      set('Status',[x.awaiting?'not in Mercury yet':'',x.linked?'':'not linked',x.notInHub?'not in the Hub':''].filter(Boolean).join(' · '));
+      set('Home',x.flat||''); set('Channel',x.channel||''); set('Booking ref',bkReconRef(x)); set('When it lands — rule',x.rule||''); set('Stripe payout',x.payout||'');
+      if(x.o) set('Note',x.o.note||'');
+      if(s){ set('Check-in',dt(s.checkIn)); set('Check-out',dt(s.checkOut)); set('Review booking',bkRevLbl(s)); }
+      if(main){ var n=s.nights||0; set('Nights',n);   // nights on the booking's own line only — the column sums to the truth
+        set('Adults',s.adults||0); set('Children',s.children||0); set('Infants',s.infants||0);
+        set('Guests',{formula:F('Adults')+'+'+F('Children')+'+'+F('Infants'),result:(s.adults||0)+(s.children||0)+(s.infants||0)});
+        set('Gross',s.gross); set('Commission',s.comm); set('Payment charge',s.charge); set('VAT',s.vat); set('Guest refund',-(s.refund||0));
+        var net=bkNet(s), calc=Math.round((s.gross-s.comm-s.charge-s.vat-(s.refund||0))*100)/100;
+        set('Net',Math.abs(calc-net)<0.01?{formula:F('Gross')+'-'+F('Commission')+'-'+F('Payment charge')+'-'+F('VAT')+'+'+F('Guest refund'),result:net}:net);   // the bank-reconciled net wins when the sum cannot reproduce it
+        set('Other services',s.other); set('All-in',s.allIn);
+        set('Earnings',{formula:F('All-in')+'-'+F('Other services'),result:s.allIn-s.other});
+        if(n) set('ADR',{formula:'IFERROR('+F('Earnings')+'/'+F('Nights')+',"")',result:Math.round((s.allIn-s.other)/n*100)/100});
+        set('Booked',dt(s.booked)); set('Phone',s.phone||''); set('Smoobu ID',s.smoobu||s.id||'');
+      }
+      if(x.stripeCharged!=null){ set('Stripe charged',x.stripeCharged); set('Stripe fee',x.stripeFee||0); }
+      // what lands: a formula wherever it is one
+      var amt=x.amount;
+      if(x.stripeCharged!=null&&Math.abs((x.stripeCharged-(x.stripeFee||0))-amt)<0.01) set('Lands (USD)',{formula:F('Stripe charged')+'-'+F('Stripe fee'),result:amt});
+      else if(main&&!x.month&&Math.abs(bkNet(s)-amt)<0.01) set('Lands (USD)',{formula:F('Net'),result:amt});
+      else set('Lands (USD)',amt);
+      row.eachCell({includeEmpty:true},function(c,k){ if(k>NC) return; c.font=c.font||{name:'Calibri',size:11}; if(!c.font.name) c.font={name:'Calibri',size:11}; c.border={bottom:hair};
+        var kd=C[k-1][2]; c.numFmt=kd==='m'?MONEY:(kd==='d'?DATE:(kd==='n'?'0':'@')); c.alignment={vertical:'top',horizontal:(kd==='m'||kd==='n')?'right':'left'}; });
+      row.getCell(col['Lands (USD)']).font={name:'Calibri',size:11,bold:true};
+      if(x.awaiting||!x.linked||x.notInHub) row.getCell(col['Status']).fill=fill(AMBER);
+      r++; });
+    var last=r-1; r++;
+    // totals: by bank (SUMIFS on the Bank column), then all — and the booking columns summed (each booking counted once)
+    var banks=[]; rows.forEach(function(x){ var b=x.awaiting?'Stripe — awaiting payout':x.bank; if(banks.indexOf(b)<0) banks.push(b); }); banks.sort();
+    var LE=L('Lands (USD)'), LB=L('Bank'), LS=L('Status');
+    var trow=function(label,formula,bold){ var tr=ws.getRow(r); tr.getCell(col['Guest']).value=label; tr.getCell(col['Lands (USD)']).value={formula:formula};
+      for(var k=1;k<=NC;k++){ var c=tr.getCell(k); c.fill=fill(BLUSH); c.font={name:'Calibri',size:11,bold:!!bold}; c.border={top:bold?dark:hair}; }
+      tr.getCell(col['Lands (USD)']).numFmt=MONEY; r++; return tr; };
+    banks.forEach(function(b){
+      if(b==='Stripe — awaiting payout') trow('Stripe — paid, not in Mercury yet','SUMIFS('+LE+r0+':'+LE+last+','+LS+r0+':'+LS+last+',"*not in Mercury yet*")');
+      else trow('Landing in '+b,'SUMIFS('+LE+r0+':'+LE+last+','+LB+r0+':'+LB+last+',"'+b+'",'+LS+r0+':'+LS+last+',"<>*not in Mercury yet*")');
+    });
+    var tt=trow('Total','SUBTOTAL(109,'+LE+r0+':'+LE+last+')',true);
+    ['Nights','Gross','Commission','Payment charge','VAT','Guest refund','Net','Other services','All-in','Earnings','Stripe charged','Stripe fee'].forEach(function(name){
+      var c=tt.getCell(col[name]); c.value={formula:'SUBTOTAL(109,'+L(name)+r0+':'+L(name)+last+')'}; c.numFmt=name==='Nights'?'0':MONEY; });
+    tt.getCell(col['ADR']).value={formula:'IFERROR('+L('Earnings')+(r-1)+'/'+L('Nights')+(r-1)+',"")'}; tt.getCell(col['ADR']).numFmt=MONEY;
+    ws.autoFilter={from:{row:4,column:1},to:{row:last,column:NC}};
     var name=['bank-reconciliation',f.bank||'all-banks',f.flat||'all-homes',f.month||((f.from||'start')+'-to-'+(f.to||'end'))].join('_').replace(/[^A-Za-z0-9_.-]+/g,'-')+'.xlsx';
     wb.xlsx.writeBuffer().then(function(buf){
       var url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), a=document.createElement('a');
