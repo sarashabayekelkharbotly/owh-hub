@@ -401,10 +401,20 @@ function drillDesc_(t){
     .replace(/^Dry-clean submission \(app log\)$/,'submission')
     .replace(/^Dry-clean(?: · .*)?$/,'submission');
 }
+/* SMALL SHARES FOLDED (Sarah 2026-12-09: VW1 at 5.9% listed many items as «0»): a shared item whose share is under 1 in the shown currency
+   joins one «N small shared items» line carrying their sum — the list still adds up to the line above it. */
+function foldSmall_(list,ym){
+  var keep=[], small=[]; list.forEach(function(t){ if(t._pool&&Math.abs(toCur(t.amount||0,t.currency,ym))<1) small.push(t); else keep.push(t); });
+  if(small.length<2) return list;
+  var cur=small[0].currency, same=small.every(function(t){ return t.currency===cur; });
+  var amt=same?small.reduce(function(a,t){ return a+(t.amount||0); },0):small.reduce(function(a,t){ return a+toCur(t.amount||0,t.currency,ym); },0);
+  keep.push({date:'',desc:small.length+' small shared items (each under 1)',amount:Math.round(amt*100)/100,currency:same?cur:CUR,_pool:true});
+  return keep;
+}
 function drillRows(key){
   var pm=prevMonth(MONTH);
-  var list=expandClean_(txFor(FLAT,MONTH,key),MONTH);
-  var plist=expandClean_(txFor(FLAT,pm,key),pm);          // last month's drill, side by side (Sarah 2026-09-03)
+  var list=foldSmall_(expandClean_(txFor(FLAT,MONTH,key),MONTH),MONTH);
+  var plist=foldSmall_(expandClean_(txFor(FLAT,pm,key),pm),pm);          // last month's drill, side by side (Sarah 2026-09-03)
   if(!list.length&&!plist.length) return '<tr class="drill"><td class="dnote" colspan="4">no itemised entries</td></tr>';
   var row=function(t,prevCol){
     return '<tr class="drill"'+(prevCol?' style="opacity:.65"':'')+'><td class="ditem" title="'+esc(t.desc||'')+'"><span class="ddate">'+dday(t.date)+'</span>'+
