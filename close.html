@@ -506,7 +506,12 @@ function deltaCell(v,p){ if(p==null||isNaN(p))return ''; var d=v-p; if(Math.abs(
    (commission + payment charge) x 1.14 VAT). TABLE = scan and add up (sorted home > channel > date, a
    subtotal after every home+channel group, a grand total); CARDS = everything about ONE reservation.
    Cancelled stays are dimmed and kept out of every sum, so the sums tie to the invoice. */
-var BK=null, BK_BUSY=false, BK_ERR='', BK_LAYOUT='table', BK_F={ch:'',basis:'out',month:'',from:'',to:'',flat:'',bank:'',q:'',canc:false,money:'rev'};
+var BK=null, BK_BUSY=false, BK_ERR='', BK_LAYOUT='table', BK_F={ch:[],basis:'out',month:'',from:'',to:'',flat:[],bank:[],q:'',canc:false,money:'rev'};
+/* MORE THAN ONE AT A TIME (Sarah 2026-12-09): channel, home and bank each take several choices; «All» clears the choice */
+function bkSel(k){ var v=BK_F[k]; return Array.isArray(v)?v:(v?[v]:[]); }
+function bkIn(k,v){ var a=bkSel(k); return !a.length||a.indexOf(v)>-1; }
+function bkTog(k,v){ if(v===''){ BK_F[k]=[]; } else { var a=bkSel(k).slice(), i=a.indexOf(v); if(i>-1) a.splice(i,1); else a.push(v); BK_F[k]=a; } bkPaint(); }
+function bkSelLbl(k,all){ var a=bkSel(k); return a.length?a.join('+'):all; }
 /* REVENUE vs CASH RECEIVED (Sarah 2026-11-01). A review booking (OWH- or owner-paid, made to earn a review) is no revenue — but its
    payout really lands in the bank. Revenue = what the P&L counts (review bookings left out, a note says how many); Cash received =
    every booking whose money landed, review bookings included and marked — what the bank statement shows, for reconciling. */
@@ -515,16 +520,16 @@ function bkRevLbl(s){ return s.review==='owner'?'review · owner paid':s.review=
    to HSBC — except VW1's Airbnb, which pays out to Mercury (2026-11-01) — Instapay and cash as themselves. A booking with no route shows «not set». */
 var BK_BANK={'stripe':'Mercury','mercury':'Mercury','hsbc':'HSBC','instapay':'Instapay','cash':'Cash','no charge':'No charge'};
 var BK_BANKC={'Mercury':'#5b4bb7','HSBC':'#c0282d','Instapay':'#1c7c84','Cash':'#7a6a2a','No charge':'#8a8a8a','not set':'#b0a6a6'};
-function bkBank(s){ var r=String(s.route||'').toLowerCase(); for(var k in BK_BANK) if(r.indexOf(k)===0) return BK_BANK[k]; return r?s.route:'not set'; }
+function bkBank(s){ var r=String(s.route||'').toLowerCase(); for(var k in BK_BANK) if(r.indexOf(k)===0) return BK_BANK[k]; return 'not set'; }   // a route that is not a real account (2026-12-09: a fictional booking said «Airbnb») is not a bank
 function bkBanks(){ var l=[]; (BK||[]).forEach(function(s){ var b=bkBank(s); if(l.indexOf(b)<0) l.push(b); }); return l.sort(function(a,b){ return a==='not set'?1:b==='not set'?-1:(a<b?-1:1); }); }
 /* the reference line: booking ref · Smoobu ID for a Direct booking (it has no channel ref of its own) · the bank */
 function bkRef(s){ return esc(s.conf||'—')+(bkChOf(s.portal)==='Direct'?' · Smoobu '+esc(s.smoobu||s.id||'—'):'')+' · '+esc(bkBank(s))+(s.review?' · <b style="color:#a0346b">'+bkRevLbl(s)+'</b>':'')+(s.refund>0.005?' · <b style="color:#c0392b" title="'+esc(s.refundNote||'')+'">💸 refund $'+Number(s.refund).toFixed(2)+'</b>':''); }   // a guest refund shows on the booking (2026-11-19)
 var BK_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-var BK_CH={'Airbnb':'#d6455d','Booking.com':'#1f4e9c','Direct':'#2f8f5b'}, BK_CHORD=['Airbnb','Booking.com','Direct'];
+var BK_CH={'Airbnb':'#d6455d','Booking.com':'#1f4e9c','Vrbo':'#245abc','Direct':'#2f8f5b'}, BK_CHORD=['Airbnb','Booking.com','Vrbo','Direct'];
 var BK_HC=['#7a4f9a','#2c7a7b','#b7791f','#9c4221','#2b6cb0','#6b7280','#a0346b'];
 function bkFlats(){ var l=((DATA&&DATA.meta&&DATA.meta.flatsOrder)||[]).slice(); (BK||[]).forEach(function(s){ if(l.indexOf(s.flat)<0) l.push(s.flat); }); return l; }
 function bkHomeColor(f){ var i=bkFlats().indexOf(f); return BK_HC[(i<0?0:i)%BK_HC.length]; }
-function bkChOf(p){ p=String(p||''); for(var k in BK_CH) if(p.toLowerCase().indexOf(k.toLowerCase())>-1) return k; return p||'—'; }
+function bkChOf(p){ p=String(p||''); if(/^booking/i.test(p)) return 'Booking.com'; if(/vrbo/i.test(p)) return 'Vrbo'; for(var k in BK_CH) if(p.toLowerCase().indexOf(k.toLowerCase())>-1) return k; return p||'—'; }   // older rows say «Booking»
 function bkBadge(t,c,big){ return '<span style="display:inline-block;background:'+c+';color:#fff;font-weight:700;border-radius:6px;padding:'+(big?'2px 9px':'1px 7px')+';font-size:'+(big?'13':'11')+'px;white-space:nowrap">'+esc(t)+'</span>'; }
 function bkMoney(x){ return (x==null||!isFinite(x))?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function bkAdr(e,n){ return n>0?e/n:null; }   /* ADR = earnings ÷ nights (house rule); earnings = all-in − other services */
@@ -536,12 +541,12 @@ function bkChip(label,on,color,fn){ return '<button class="bkchip'+(on?' on':'')
 function bkView(){
   var f=BK_F; if(!f.month&&!f.from&&!f.to&&!f._init){ f.month=MONTH||''; f._init=true; }
   function opt(v,l,cur){ return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(l)+'</option>'; }
-  var chips='<div class="bkf"><span class="muted" style="min-width:48px">Channel</span>'+bkChip('All',!f.ch,'#4c4040',"bkSet('ch','',1)")+
-    BK_CHORD.map(function(c){ return bkChip(c,f.ch===c,BK_CH[c],"bkSet('ch','"+c+"',1)"); }).join('')+'</div>'+
-    '<div class="bkf"><span class="muted" style="min-width:48px">Home</span>'+bkChip('All',!f.flat,'#4c4040',"bkSet('flat','',1)")+
-    bkFlats().map(function(h){ return bkChip(h,f.flat===h,bkHomeColor(h),"bkSet('flat','"+h.replace(/'/g,"\\'")+"',1)"); }).join('')+'</div>'+
-    '<div class="bkf"><span class="muted" style="min-width:48px">Bank</span>'+bkChip('All',!f.bank,'#4c4040',"bkSet('bank','',1)")+
-    bkBanks().map(function(b){ return bkChip(b,f.bank===b,BK_BANKC[b]||'#6b7280',"bkSet('bank','"+b.replace(/'/g,"\\'")+"',1)"); }).join('')+'</div>';
+  var chips='<div class="bkf"><span class="muted" style="min-width:48px">Channel</span>'+bkChip('All',!bkSel('ch').length,'#4c4040',"bkTog('ch','')")+
+    BK_CHORD.map(function(c){ return bkChip(c,bkSel('ch').indexOf(c)>-1,BK_CH[c],"bkTog('ch','"+c+"')"); }).join('')+'</div>'+
+    '<div class="bkf"><span class="muted" style="min-width:48px">Home</span>'+bkChip('All',!bkSel('flat').length,'#4c4040',"bkTog('flat','')")+
+    bkFlats().map(function(h){ return bkChip(h,bkSel('flat').indexOf(h)>-1,bkHomeColor(h),"bkTog('flat','"+h.replace(/'/g,"\\'")+"')"); }).join('')+'</div>'+
+    '<div class="bkf"><span class="muted" style="min-width:48px">Bank</span>'+bkChip('All',!bkSel('bank').length,'#4c4040',"bkTog('bank','')")+
+    bkBanks().map(function(b){ return bkChip(b,bkSel('bank').indexOf(b)>-1,BK_BANKC[b]||'#6b7280',"bkTog('bank','"+b.replace(/'/g,"\\'")+"')"); }).join('')+'</div>';
   var rc=f.money==='recon';
   return '<div class="card"><h1 style="font-size:14px;margin:0 0 6px">Bookings</h1><p class="sub">USD · '+(rc?'sorted by the date the money lands, then bank':'sorted by home, then channel, then date')+'</p>'+chips+
     '<div class="bkf"><span class="seg"><button class="'+(f.money==='rev'||!f.money?'on':'')+'" onclick="bkMoneyMode(\'rev\')">Revenue</button><button class="'+(f.money==='cash'?'on':'')+'" onclick="bkMoneyMode(\'cash\')">Cash received</button><button class="'+(rc?'on':'')+'" onclick="bkMoneyMode(\'recon\')">🏦 Bank reconciliation</button></span>'+
@@ -584,7 +589,7 @@ function bkExcel(){
     var tr=ws.addRow(tot); tr.font={bold:true};
     ws.getColumn(9).numFmt=ws.getColumn(10).numFmt=ws.getColumn(11).numFmt='yyyy-mm-dd';
     for(var c=13;c<=cols.length;c++) if(cols[c-1][0]!=='Nights in range') ws.getColumn(c).numFmt='#,##0.00';
-    var bits=['bookings',f.money==='cash'?'cash-received':'revenue',f.flat||'all-homes',f.ch||'all-channels',f.bank||'all-banks',(f.basis==='out'?'by-checkout':f.basis==='in'?'by-checkin':f.basis==='booked'?'by-booked':'by-revenue-month'),f.month||((f.from||'start')+'-to-'+(f.to||'end'))];
+    var bits=['bookings',f.money==='cash'?'cash-received':'revenue',bkSelLbl('flat','all-homes'),bkSelLbl('ch','all-channels'),bkSelLbl('bank','all-banks'),(f.basis==='out'?'by-checkout':f.basis==='in'?'by-checkin':f.basis==='booked'?'by-booked':'by-revenue-month'),f.month||((f.from||'start')+'-to-'+(f.to||'end'))];
     var name=bits.join('_').replace(/[^A-Za-z0-9_.-]+/g,'-')+'.xlsx';
     wb.xlsx.writeBuffer().then(function(buf){
       var url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), a=document.createElement('a');
@@ -613,9 +618,9 @@ function bkRows(){
   var fo=bkFlats(), dk=f.basis==='in'?'checkIn':(f.basis==='booked'?'booked':'checkOut');
   return (BK||[]).filter(function(s){
     if(!f.canc&&/cancel/i.test(s.status||'')) return false;
-    if(f.ch&&bkChOf(s.portal)!==f.ch) return false;
-    if(f.flat&&s.flat!==f.flat) return false;
-    if(f.bank&&bkBank(s)!==f.bank) return false;
+    if(!bkIn('ch',bkChOf(s.portal))) return false;
+    if(!bkIn('flat',s.flat)) return false;
+    if(!bkIn('bank',bkBank(s))) return false;
     if(f.money!=='cash'&&s.review) return false;   // no revenue — shown under Cash received
     if(f.basis==='rev'){
       var lo=(from||mon).slice(0,7), hi=(to||mon).slice(0,7);
@@ -732,9 +737,9 @@ function bkReconRows(){
   return base.filter(function(x){
     if(from&&(!x.payDate||x.payDate<from)) return false;
     if(to&&(!x.payDate||x.payDate>to)) return false;
-    if(f.bank&&x.bank!==f.bank) return false;
-    if(f.flat&&x.flat!==f.flat) return false;
-    if(f.ch&&x.channel!==f.ch&&!(f.ch==='Direct'&&x.channel==='Stripe')) return false;
+    if(!bkIn('bank',x.bank)) return false;
+    if(!bkIn('flat',x.flat)) return false;
+    if(!bkIn('ch',x.channel)&&!(x.channel==='Stripe'&&bkIn('ch','Direct'))) return false;
     if(ql){ var hay=[x.guest,x.conf,x.flat,x.s&&x.s.id,x.s&&x.s.smoobu].join(' ').toLowerCase(); if(hay.indexOf(ql)<0) return false; }
     return true;
   }).sort(function(a,b){ return a.payDate<b.payDate?-1:a.payDate>b.payDate?1:(a.bank<b.bank?-1:a.bank>b.bank?1:(fo.indexOf(a.flat)-fo.indexOf(b.flat)||
@@ -807,7 +812,7 @@ function bkExcelRecon(){
     ws.columns=C.map(function(c){ return {width:c[1]}; });
     ws.mergeCells(1,1,1,8); var t1=ws.getCell(1,1); t1.value='Bank reconciliation'; t1.font={name:'Calibri',size:16,bold:true,color:{argb:RED}}; ws.getRow(1).height=26;
     ws.mergeCells(2,1,2,12); var t2=ws.getCell(2,1);
-    t2.value='Money landing '+(f.month||((f.from||'…')+' → '+(f.to||'…')))+' · '+(f.bank||'all banks')+(f.flat?' · '+f.flat:'')+' · USD · Airbnb/VRBO check-in + 2 days (28+ nights: monthly) · Booking.com check-out + 2 · Stripe: its payout · Instapay/cash: the day booked · prepared '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+    t2.value='Money landing '+(f.month||((f.from||'…')+' → '+(f.to||'…')))+' · '+bkSelLbl('bank','all banks')+(bkSel('flat').length?' · '+bkSelLbl('flat',''):'')+(bkSel('ch').length?' · '+bkSelLbl('ch',''):'')+' · USD · Airbnb/VRBO check-in + 2 days (28+ nights: monthly) · Booking.com check-out + 2 · Stripe: its payout · Instapay/cash: the day booked · prepared '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
     t2.font={name:'Calibri',size:10,color:{argb:GREY}};
     var hr=ws.getRow(4); hr.values=C.map(function(c){ return c[0]; }); hr.height=22;
     hr.eachCell(function(c,n){ c.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(RED); c.alignment={vertical:'middle',horizontal:C[n-1][2]==='t'||C[n-1][2]==='d'?'left':'right',wrapText:true}; });
@@ -857,7 +862,7 @@ function bkExcelRecon(){
       var c=tt.getCell(col[name]); c.value={formula:'SUBTOTAL(109,'+L(name)+r0+':'+L(name)+last+')'}; c.numFmt=name==='Nights'?'0':MONEY; });
     tt.getCell(col['ADR']).value={formula:'IFERROR('+L('Earnings')+(r-1)+'/'+L('Nights')+(r-1)+',"")'}; tt.getCell(col['ADR']).numFmt=MONEY;
     ws.autoFilter={from:{row:4,column:1},to:{row:last,column:NC}};
-    var name=['bank-reconciliation',f.bank||'all-banks',f.flat||'all-homes',f.month||((f.from||'start')+'-to-'+(f.to||'end'))].join('_').replace(/[^A-Za-z0-9_.-]+/g,'-')+'.xlsx';
+    var name=['bank-reconciliation',bkSelLbl('bank','all-banks'),bkSelLbl('flat','all-homes'),f.month||((f.from||'start')+'-to-'+(f.to||'end'))].join('_').replace(/[^A-Za-z0-9_.-]+/g,'-')+'.xlsx';
     wb.xlsx.writeBuffer().then(function(buf){
       var url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), a=document.createElement('a');
       a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },2000);
@@ -874,10 +879,10 @@ function bkSum(list){ var T={gross:0,comm:0,charge:0,vat:0,net:0,refund:0,other:
    the same month (only meaningful for ONE month with every channel showing) */
 function bkPnlTie(rows){
   var f=BK_F, mon=f.month||((f.from&&f.to&&f.from.slice(0,7)===f.to.slice(0,7))?f.from.slice(0,7):'');
-  if(f.basis!=='rev'||!mon||f.ch||f.q||!DATA||!DATA.pnl) return '';
+  if(f.basis!=='rev'||!mon||bkSel('ch').length||f.q||!DATA||!DATA.pnl) return '';
   var by={}; rows.forEach(function(s){ if(/cancel/i.test(s.status||'')) return; by[s.flat]=(by[s.flat]||0)+(s.revIn||0); });
-  var homes=bkFlats().filter(function(h){ return by[h]!==undefined||(!f.flat&&DATA.pnl[h]&&DATA.pnl[h][mon]&&DATA.pnl[h][mon].revenue.earnings); });
-  if(f.flat) homes=homes.filter(function(h){ return h===f.flat; });
+  var homes=bkFlats().filter(function(h){ return by[h]!==undefined||(!bkSel('flat').length&&DATA.pnl[h]&&DATA.pnl[h][mon]&&DATA.pnl[h][mon].revenue.earnings); });
+  if(bkSel('flat').length) homes=homes.filter(function(h){ return bkIn('flat',h); });
   return '<div style="margin-top:6px;border-top:1px solid var(--line);padding-top:5px"><b>Ties to the P&amp;L ('+mon+' Earnings)</b>'+homes.map(function(h){
     var mine=Math.round((by[h]||0)*100)/100, rec=DATA.pnl[h]&&DATA.pnl[h][mon], pl=rec&&rec.revenue?Math.round(rec.revenue.earnings*100)/100:null;
     var ok=pl!==null&&Math.abs(mine-pl)<0.015;
