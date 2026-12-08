@@ -714,8 +714,9 @@ function bkStripeLines(pos,pend){
   var orv=(BK_OREV||[]).filter(function(o){ return /stripe/i.test(String(o.via||'')); });
   pos.forEach(function(po){ (po.items||[]).forEach(function(it){
     var s=it.charge?byCharge[it.charge]:null, o=null;
-    if(!s&&it.type==='charge') o=orv.filter(function(q,qi){ if(used[qi]) return false; var dd=Math.abs((Date.parse(q.date||'')-Date.parse(it.created))/864e5);
-      if(Math.abs((q.amount||0)-it.gross)<0.01&&dd<=20){ used[qi]=1; return true; } return false; })[0]||null;
+    if(!s&&it.type==='charge'){ var qx=-1; orv.forEach(function(q,qi){ if(qx<0&&!used[qi]&&q.charge&&q.charge===it.charge) qx=qi; });   // the line's own Stripe charge first
+      if(qx<0) orv.forEach(function(q,qi){ if(qx>-1||used[qi]||q.charge) return; var dd=Math.abs((Date.parse(q.date||'')-Date.parse(it.created))/864e5); if(Math.abs((q.amount||0)-it.gross)<0.01&&dd<=20) qx=qi; });
+      if(qx>-1){ used[qx]=1; o=orv[qx]; } }
     var BKo=o&&o.stayId?(BK||[]).filter(function(x){ return String(x.id)===String(o.stayId); })[0]:null, st=s||BKo;
     var what=it.type==='charge'?(s?'booking':(o?'other revenue · '+(o.cat||''):'payment not in the Hub — '+(it.name||it.email||it.description||it.charge))):(it.type+(it.description?' — '+it.description:''));
     L.push({payDate:po.arrival,bank:'Mercury',channel:'Stripe',flat:(st&&st.flat)||(o&&o.flat)||'',guest:(st&&st.guest)||(o&&o.guest)||it.name||'',conf:(st&&st.conf)||(o&&o.conf)||'',
