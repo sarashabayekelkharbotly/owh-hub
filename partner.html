@@ -443,16 +443,16 @@ function drillBlock(key){
     var rr=recFor(ym);
     var sum=list.reduce(function(a,t){ return a+(conv(t.amount,t.currency,rr)||0); },0);
     out+='<tr class="foot"><td colspan="3">'+monLabel(ym).toUpperCase()+' — '+
-         (list.length===1 ? fmt(sum) : list.length+' entries · '+fmt(sum/list.length)+' each → '+fmt(sum))+'</td></tr>';
+         (list.length===1 ? fmt2(sum) : list.length+' entries · '+fmt2(sum/list.length)+' each → '+fmt2(sum))+'</td></tr>';   // cents: a small share must not read «0» (2026-12-09)
     list.forEach(function(t,ix){
       var ik='it|'+key+'|'+ym+'|'+ix, has=!!(t.items&&t.items.length), op=has&&!!OPEN[ik];
       var big=((t.currency==='USD')?t.amount:(rr?t.amount/rateFor(rr):0))>100;
-      out+='<tr'+(has?' class="hasit'+(op?' op':'')+'" onclick="toggleDrill(\''+ik+'\')" title="'+(op?'Hide':'Show')+' the items"':'')+'><td style="white-space:nowrap">'+dayLabel(t.date)+'</td><td>'+esc(shortDesc(t.desc))+(has?' <span style="color:var(--soft);font-size:9.5px">· '+t.items.length+' item'+(t.items.length===1?'':'s')+'</span>':'')+
+      out+='<tr'+(has?' class="hasit'+(op?' op':'')+'" onclick="toggleDrill(\''+ik+'\')" title="'+(op?'Hide':'Show')+' the items"':'')+'><td style="white-space:nowrap">'+dayLabel(t.date)+'</td><td>'+esc(shortDesc(String(t.desc||'').replace(/\s*· shared, your share.*$/,'')))+(/· shared, your share ([\d.]+%)/.test(String(t.desc||''))?' <span class="muted" style="white-space:nowrap">· your share '+String(t.desc).match(/· shared, your share ([\d.]+%)/)[1]+'</span>':'')+(has?' <span style="color:var(--soft);font-size:9.5px">· '+t.items.length+' item'+(t.items.length===1?'':'s')+'</span>':'')+
            (big?' <a href="#" style="color:var(--red);font-size:9.5px;white-space:nowrap" onclick="event.stopPropagation();askDoc(\''+encodeURIComponent('Please send the supporting document for the '+monLabel(ym)+' entry: '+dayLabel(t.date)+' · '+shortDesc(t.desc)+' · '+fmt(conv(t.amount,t.currency,rr))+' '+CUR)+'\');return false">request document</a>':'')+
-           '</td><td style="text-align:right">'+fmt(conv(t.amount,t.currency,rr))+'</td></tr>';
+           '</td><td style="text-align:right">'+fmt2(conv(t.amount,t.currency,rr))+'</td></tr>';
       /* the items under the entry (2026-11-06): name · qty × unit price, value — they add up to the entry */
       if(op) t.items.forEach(function(x){
-        out+='<tr class="it"><td></td><td>'+esc(x[0])+' · '+x[1]+' × '+fmt(conv(x[2],t.currency,rr))+'</td><td style="text-align:right">'+fmt(conv(x[3],t.currency,rr))+'</td></tr>';
+        out+='<tr class="it"><td></td><td>'+esc(x[0])+' · '+x[1]+' × '+fmt2(conv(x[2],t.currency,rr))+'</td><td style="text-align:right">'+fmt2(conv(x[3],t.currency,rr))+'</td></tr>';
       });
     });
   });
