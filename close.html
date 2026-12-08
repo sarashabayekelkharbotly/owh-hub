@@ -1550,25 +1550,25 @@ function renderCompare(){
     (flats.some(isPartnerFlat)?'<div class="seg" style="display:inline-flex;margin:2px 0 8px">'+[['owh','OWH view — our 25% and our net'],['owner','Owner view — her statement']].map(function(x){ return '<button class="'+(CMPV===x[0]?'on':'')+'" onclick="setCmpV(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div>':'')+'<table class="cmp"><thead><tr><th>Line</th>';
   flats.forEach(function(f){h+='<th>'+f+(isPartnerFlat(f)?' <span style="font-weight:400;font-size:9px">شراكة</span>':'')+'</th>';}); h+='<th>Total</th><th>Δ</th></tr></thead><tbody>';
   h+=csec('Revenue',flats.length);
-  h+=cmp('Earnings',flats,pm,function(r){return r?r.revenue.earnings:0;},'USD');
-  h+=cmp('Other',flats,pm,function(r){return r?r.revenue.other:0;},'USD');
+  h+=cmp('Earnings',flats,pm,function(r){return r?r.revenue.earnings:0;},'USD',null,false,'__earnings');
+  h+=cmp('Other',flats,pm,function(r){return r?r.revenue.other:0;},'USD',null,false,'__other');
   h+=cmp('Total revenue',flats,pm,function(r){return r?r.revenue.total:0;},'USD','tot');
   h+=csec('Costs',flats.length);
-  costKeys.forEach(function(ck){ h+=cmp(ck.label,flats,pm,function(r){if(!r)return 0;var c=r.costs.find(function(x){return x.key===ck.key;});return c?(c.amount||0)-((r.setup&&r.setup.byKey&&r.setup.byKey[ck.key])||0):0;},ck.cur); });
+  costKeys.forEach(function(ck){ h+=cmp(ck.label,flats,pm,function(r){if(!r)return 0;var c=r.costs.find(function(x){return x.key===ck.key;});return c?(c.amount||0)-((r.setup&&r.setup.byKey&&r.setup.byKey[ck.key])||0):0;},ck.cur,null,false,ck.key); });
   /* TURNOVERS + ALLOCATION (Sarah 2026-11-17): how the shared supplies and Amal's salary were split — a home's washes ÷ all washes */
   h+=csec('Allocation of shared costs',flats.length);
   h+=cntRow('Turnovers (washes)',flats,function(r){ return r&&r.alloc?r.alloc.turn:null; },function(r){ return r&&r.alloc?r.alloc.all:null; });
   h+=pctRow('Share of supplies & Amal',flats);
   h+=cmp('Net',flats,pm,function(r){return r?(r.net||0)+(r.setup&&r.setup.usd>0.005?r.setup.usd:0):0;},'USD','net');   // set-up is not in the result (2026-11-18)
   if(flats.some(function(f){ var r=DATA.pnl[f][MONTH]; return r&&r.setup&&r.setup.usd>0.005; }))
-    h+=cmp('Set-up before the launch — not in the result (→ owner\'s balance)',flats,pm,function(r){return r&&r.setup?r.setup.usd:0;},'USD','attr');
+    h+=cmp('Set-up before the launch — not in the result (→ owner\'s balance)',flats,pm,function(r){return r&&r.setup?r.setup.usd:0;},'USD','attr',false,'__setup');
   if(flats.some(isPartnerFlat)&&CMPV==='owner')   // in the OWH view the fee IS the partner column's earnings
     h+=cmp('OWH fee from partner flats',flats,pm,function(r){return r&&r.partnerLedger?r.partnerLedger.fee:0;},'USD','tot',true);
   h+=csec('Attribution',flats.length);
   h+=cmp('Khaled',flats,pm,function(r){return r&&r.attribution?r.attribution.khaled:0;},'USD','attr');
   h+=cmp('Sarah',flats,pm,function(r){return r&&r.attribution?r.attribution.sarah:0;},'USD','attr');
   h+='</tbody></table></div>';
-  h+='<div class="card"><p class="muted">Attribution is a view, not a settlement — cash lives in WeShare. 8A / 28A / Zayed split net 50/50; 17A is Khaled 20% of revenue, Sarah the rest; 17B is 100% Sarah (long-let). A شراكة (partner) column shows the flat\'s full anatomy for analysis but stays OUT of the Total/Δ columns — OWH\'s take from it is the fee row.</p></div></div>';
+  h+='<div class="card"><p class="muted">Attribution is a view, not a settlement — cash lives in WeShare. 8A / 28A / Zayed split net 50/50; 17A is Khaled 20% of revenue, Sarah the rest; 17B is 100% Sarah (long-let). OWH view: a شراكة (partner) column is what that home earns OWH (the 25% fee, OWH\'s own costs) and the Total is OWH\'s net across all homes. Owner view: every home\'s own statement, the partner home included — the Total is all homes. Click any figure to see the entries behind it.</p></div></div>';
   return h;
 }
 /* a count row and a % row for the allocation block — every home counts here, partner or not */
@@ -1583,12 +1583,27 @@ function csec(t,n){ return '<tr class="sec"><td colspan="'+(n+3)+'">'+t+'</td></
    column DOES count into the total. */
 function isPartnerFlat(f){ var x=((DATA.flats)||[]).filter(function(o){ return o.id===f; })[0];
   return !!(x&&x.partner&&x.partner.hasPartner); }
-function cmp(label,flats,pm,getNative,native,cls,inclPartner){
-  var row='<tr'+(cls?' class="'+cls+'"':'')+'><td>'+label+'</td>',tot=0,ptot=0;
-  flats.forEach(function(f){ var v=toCur(getNative(cmpRec(f,MONTH)),native), pv=toCur(getNative(cmpRec(f,pm)),native,pm), inT=inclPartner||!isPartnerFlat(f)||CMPV==='owh';   // OWH view: a partner home's OWH figures count in the totals
-    if(inT){ tot+=v||0; ptot+=pv||0; }
-    row+='<td'+(!inT?' style="opacity:.55"':'')+'>'+m(v)+'</td>'; });
+/* EVERY HOME IN THE TOTAL, IN BOTH VIEWS (Sarah 2026-12-09: «the total doesn't change if I switch views»): OWH view = OWH's money from every home
+   (a partner home's fee and OWH's own costs); Owner view = every home's own figures, the partner home's statement included.
+   THE SAME DRILL-DOWNS AS ONE HOME (Sarah 2026-12-09): a figure opens the entries behind it right under its row — the stays behind Earnings, the
+   ledger behind Other, each cost's entries, the set-up items — the review's own drill builders, run for that home. */
+function cmpCanDrill(f,dk){ if(!dk) return false; if(CMPV==='owh'&&isPartnerFlat(f)&&dk!=='rent'&&dk!=='subscription') return false;   // OWH's own figures for a partner home have no ledger behind them
+  if(dk==='__earnings'||dk==='__other') return true; if(dk==='__setup'){ var r=DATA.pnl[f]&&DATA.pnl[f][MONTH]; return !!(r&&r.setup&&r.setup.items&&r.setup.items.length); } return !!CATMAP[dk]; }
+function cmpDrill(f,dk){ OPEN['cmp|'+f+'|'+MONTH+'|'+dk]=!OPEN['cmp|'+f+'|'+MONTH+'|'+dk]; render(); }
+function cmpDrillBody(f,dk){ var keep=FLAT; FLAT=f; try{
+    if(dk==='__earnings') return earnDrillRows(); if(dk==='__other') return otherDrillRows();
+    if(dk==='__setup'){ var rec=DATA.pnl[f][MONTH]; return (rec.setup.items||[]).map(function(x){ return '<tr class="drill"><td class="ditem"><span class="ddate">'+esc(String(x[0]).slice(5,10))+'</span><bdi class="dname">'+esc(x[1])+'</bdi> <span class="muted">('+esc(x[4])+')</span></td><td class="damt">'+fmt(toCur(x[2],x[3]))+'</td><td class="prevcol"></td><td></td></tr>'; }).join(''); }
+    return drillRows(dk);
+  } finally { FLAT=keep; } }
+function cmp(label,flats,pm,getNative,native,cls,inclPartner,dk){
+  var row='<tr'+(cls?' class="'+cls+'"':'')+'><td>'+label+'</td>',tot=0,ptot=0, opened=[];
+  flats.forEach(function(f){ var v=toCur(getNative(cmpRec(f,MONTH)),native), pv=toCur(getNative(cmpRec(f,pm)),native,pm);
+    tot+=v||0; ptot+=pv||0;
+    var can=cmpCanDrill(f,dk)&&Math.abs(v||0)>0.004, open=can&&!!OPEN['cmp|'+f+'|'+MONTH+'|'+dk]; if(open) opened.push(f);
+    row+=can?'<td style="cursor:pointer" onclick="cmpDrill(\''+f.replace(/'/g,"\\'")+'\',\''+dk+'\')" title="see the entries behind '+esc(f)+'\'s figure"><span style="border-bottom:1px dotted currentColor">'+m(v)+'</span>'+(open?' ▾':'')+'</td>':'<td>'+m(v)+'</td>'; });
   row+='<td><b>'+m(tot)+'</b></td><td>'+deltaCell(tot,ptot)+'</td></tr>';
+  opened.forEach(function(f){ row+='<tr class="cmpdrill"><td colspan="'+(flats.length+3)+'" style="padding:4px 6px 8px;background:#fbf7f7"><div style="font-weight:700;font-size:11.5px;margin-bottom:3px">'+esc(f)+' · '+label+' <a href="#" style="font-weight:400" onclick="cmpDrill(\''+f.replace(/'/g,"\\'")+'\',\''+dk+'\');return false">close</a></div>'+
+    '<table style="width:100%;max-width:560px">'+cmpDrillBody(f,dk)+'</table></td></tr>'; });
   return row;
 }
 
