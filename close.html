@@ -211,11 +211,15 @@ function costLineOf(flat,ym,key){
 function txFor(flat,ym,key){
   var cat=CATMAP[key]; if(!cat) return [];
   var own=(DATA.tx||[]).filter(function(t){return t.flat===flat&&t.ym===ym&&t.cat===cat&&!t.setup;});   // set-up has its own line (2026-11-17)
-  var pool=(DATA.tx||[]).filter(function(t){return t.flat===POOL_FLAT&&t.ym===ym&&t.cat===cat;});
+  /* THE STORE'S CREDIT FOR STOCK MOVED TO A HOME IS NOT THAT HOME'S TO SHARE (Sarah 2026-12-09: VW1's supplies drill listed «Moved to VW1»
+     credits and every pooled item at 29% — the line is 5.9%). Same rule as the P&L (supabase_067): those credits go to the other homes only. */
+  var toMe=new RegExp('^Moved to '+String(flat).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' ');
+  var pool=(DATA.tx||[]).filter(function(t){return t.flat===POOL_FLAT&&t.ym===ym&&t.cat===cat&&!((t.amount||0)<0&&toMe.test(String(t.desc||'')));});
   if(!pool.length) return own;
   var poolTot=pool.reduce(function(a,t){return a+(t.amount||0);},0); if(!poolTot) return own;
   var line=costLineOf(flat,ym,key); if(line==null) return own;
-  var fromPool=line-own.reduce(function(a,t){return a+(t.amount||0);},0);
+  var rS=(DATA.pnl[flat]||{})[ym], suK=(rS&&rS.setup&&rS.setup.byKey&&rS.setup.byKey[key])||0;   // the set-up part of the line is listed on its own line, not taken from the pool
+  var fromPool=line-suK-own.reduce(function(a,t){return a+(t.amount||0);},0);
   if(fromPool<=0) return own;
   var share=fromPool/poolTot;
   return own.concat(pool.map(function(t){
@@ -223,7 +227,7 @@ function txFor(flat,ym,key){
     c._pool=true;
     c.amount=Math.round((t.amount||0)*share*100)/100;
     // the category is the section header — "Supplies:" on every line was noise (Sarah 2026-09-01)
-    c.desc=String(t.desc||'').replace(/^Supplies:\s*/,'').replace(/^Dry-clean · /,'')+' · '+Math.round(share*100)+'%';
+    c.desc=String(t.desc||'').replace(/^Supplies:\s*/,'').replace(/^Dry-clean · /,'')+' · '+(Math.round(share*1000)/10)+'%';
     return c;
   }));
 }
