@@ -634,7 +634,7 @@ function orevAnswer(kind,id){
   if(amt===''||isNaN(+amt)||+amt<0){ if(msg)msg.textContent='enter an amount (0 if nothing was kept)'; return; }
   var flatEl=document.getElementById(pre+'_flat');
   var p={ flat:(flatEl?flatEl.value:a.flat), amount:amt, guest:a.guest||'', conf:a.conf||'',
-          stayId:a.stayId||'', user:(ME&&ME.user)||'' };
+          stayId:a.stayId||(a.smoobuId?String(a.smoobuId):''), user:(ME&&ME.user)||'' };   // a Smoobu extra is linked to its booking (the Hub's stay id is the Smoobu id) — 2026-12-08
   if(kind==='canc'){ p.cat='cancellation fee'; p.split='1'; p.month=(a.checkOut||'').slice(0,7); p.date=a.checkOut||''; }
   else { p.cat='extra service'; p.month=(a.checkIn||'').slice(0,7); p.date=a.checkIn||''; p.note=a.name||''; }
   /* The button locks and the row dims WHILE it saves — the sheet round-trip is a couple of
