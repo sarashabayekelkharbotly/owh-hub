@@ -184,7 +184,7 @@ td.damt{font-size:11px;color:#5a4d4d}
   <a class="tab" href="stats.html"><span class="ti">📊</span>Stats</a>
 </nav>
 
-<script src="auth.js?v=c5d7281b"></script>
+<script src="auth.js?v=52b39705"></script>
 <script src="partner-core.js?v=22"></script>
 <script>
 /* CONFIG (ENDPOINT + session) lives in auth.js — no shared secret in this file */
@@ -673,7 +673,7 @@ function bkPayoutLines(){
     if(ch==='Airbnb'&&(s.nights||0)>=28){                           // a long Airbnb stay is paid month by month
       var N=s.nights, K=Math.ceil(N/30);
       for(var k=0;k<K;k++){ var n=Math.min(30,N-30*k);
-        L.push(line(s,bkAddD(s.checkIn,30*k+2),net*n/N,'booking · month '+(k+1)+' of '+K+' ('+n+' nights)','long stay: each 30 nights, 2 days after they start')); }
+        L.push(line(s,bkAddD(s.checkIn,30*k+2),net*n/N,'booking · month '+(k+1)+' of '+K,'long stay: each 30 nights, 2 days after they start ('+n+' nights in this payout)',{month:k+1,months:K})); }
       return;
     }
     var lo=bkLandsOn(s);
@@ -740,6 +740,14 @@ function bkReconRows(){
   }).sort(function(a,b){ return a.payDate<b.payDate?-1:a.payDate>b.payDate?1:(a.bank<b.bank?-1:a.bank>b.bank?1:(fo.indexOf(a.flat)-fo.indexOf(b.flat)||
     (String(a.grp||'~')<String(b.grp||'~')?-1:String(a.grp||'~')>String(b.grp||'~')?1:(a.ord||0)-(b.ord||0)))); });   // a booking, then its other revenue right under it
 }
+function bkReconMain(x){ return !!(x.s&&!x.o&&!x.notInHub&&(!x.month||x.month===1)&&/^booking|Stripe payout · booking|Stripe · paid, awaiting payout · booking/.test(x.kind)); }
+function bkReconRef(x){ var s=x.s; if(s) return s.conf||(bkChOf(s.portal)==='Direct'?(s.smoobu||s.id||''):''); return x.conf||''; }   // a Direct booking's reference is its Smoobu number
+function bkWhat(x){   // plain words: Booking · Booking, month 2 of 3 · Other revenue — extra service · Stripe payment not in the Hub
+  if(x.notInHub) return 'Stripe payment not in the Hub'+(x.guest?' — '+x.guest:'');
+  if(x.o) return 'Other revenue — '+(x.o.cat||'');
+  if(x.month) return 'Booking, month '+x.month+' of '+x.months;
+  if(x.s) return 'Booking';
+  return String(x.kind||'').replace(/^Stripe (payout|· paid, awaiting payout) · /,''); }
 function bkReconRun(el){
   var rows=bkReconRows(), f=BK_F;
   if(!rows.length){ el.innerHTML='<div class="card"><span class="muted">nothing lands in this range — pick a month or a from → to</span></div>'; return; }
@@ -753,13 +761,21 @@ function bkReconRun(el){
       if(sp.err) return '<div style="margin-top:4px;color:var(--rr)">Stripe payouts not available — Stripe lines are shown per payment, not per payout. '+esc(/payout_read/.test(sp.err)?'The Hub\'s Stripe key needs «Payouts: Read» (Stripe → Developers → API keys → the restricted key ending …8oFO).':sp.err)+'</div>';
       var n=(sp.data||[]).length, miss=rows.filter(function(x){ return x.notInHub; }).length;
       return '<div style="margin-top:4px">Stripe: '+n+' payout'+(n===1?'':'s')+' into Mercury in this range, each payment inside with its real fee'+(miss?' · <b style="color:var(--rr)">'+miss+' Stripe payment'+(miss>1?'s':'')+' not in the Hub</b>':'')+'.</div>'; })()+'</div></div>';
-  var tb='<div class="card" style="overflow-x:auto"><table style="font-size:12px;width:100%;border-collapse:collapse"><thead><tr style="text-align:left;color:#7a6a6a">'+
-    '<th>Lands</th><th>Bank</th><th>Channel</th><th>Home</th><th>Guest · ref</th><th>What</th><th style="text-align:right">USD</th></tr></thead><tbody>'+
-    rows.map(function(x){ return '<tr style="border-top:1px solid var(--line)"><td style="white-space:nowrap">'+bkShort(x.payDate)+'</td>'+
-      '<td>'+bkBadge(x.bank,BK_BANKC[x.bank]||'#6b7280')+'</td><td>'+esc(x.channel)+'</td><td>'+bkBadge(x.flat||'—',bkHomeColor(x.flat))+'</td>'+
-      '<td>'+esc(x.guest||'—')+' <span class="muted">'+esc(x.conf||'')+'</span>'+(x.s&&x.s.review?' <b style="color:#a0346b">'+bkRevLbl(x.s)+'</b>':'')+'</td>'+
-      '<td title="'+esc(x.rule||'')+'"'+(x.inside?' style="padding-left:14px"':'')+'>'+(x.inside?'↳ ':'')+esc(x.kind)+(x.stripeFee?' <span class="muted">(fee '+bkMoney(x.stripeFee)+')</span>':'')+(x.awaiting?' <b style="color:#b8860b">⏳ not in Mercury yet</b>':'')+(x.linked?'':' <b style="color:var(--rr)">not linked</b>')+'</td>'+
-      '<td style="text-align:right;white-space:nowrap">'+bkMoney(x.amount)+'</td></tr>'; }).join('')+
+  /* THE BOOKING'S OWN DATA ON ITS LINE (Sarah 2026-12-09: «everything that is in the normal booking table»): the reference in its own column (a Direct
+     booking's Smoobu number), the dates, nights, guests, gross, fees, VAT, refund, net and ADR — on the booking's line only (a long stay's first month);
+     its other lines (later months, its other revenue) carry the reference and dates but not the booking's money again. */
+  var th=function(x,al){ return '<th style="text-align:'+(al||'left')+';white-space:nowrap;padding:3px 5px">'+x+'</th>'; }, td=function(x,al){ return '<td style="text-align:'+(al||'left')+';white-space:nowrap;padding:3px 5px">'+x+'</td>'; };
+  var tb='<div class="card" style="overflow-x:auto;padding:6px 4px"><table style="font-size:12px;border-collapse:collapse"><thead><tr style="color:#7a6a6a">'+
+    th('Lands')+th('Bank')+th('Channel')+th('Home')+th('Guest')+th('Booking ref')+th('Check-in')+th('Check-out')+th('Nights','right')+th('Guests','right')+
+    th('Gross','right')+th('Fees','right')+th('VAT','right')+th('Refund','right')+th('Net','right')+th('ADR','right')+th('What')+th('Lands (USD)','right')+'</tr></thead><tbody>'+
+    rows.map(function(x){ var s=x.s, main=bkReconMain(x), n=s?(s.nights||0):0, g=s?(s.guests||((s.adults||0)+(s.children||0)+(s.infants||0))):0;
+      return '<tr style="border-top:1px solid var(--line)">'+td(bkShort(x.payDate))+td(bkBadge(x.bank,BK_BANKC[x.bank]||'#6b7280'))+td(esc(x.channel))+td(bkBadge(x.flat||'—',bkHomeColor(x.flat)))+
+        td('<bdi>'+esc(x.guest||'—')+'</bdi>'+(s&&s.review?' <b style="color:#a0346b">'+bkRevLbl(s)+'</b>':''))+td(esc(bkReconRef(x)))+
+        td(s?bkShort(s.checkIn):'')+td(s?bkShort(s.checkOut):'')+td(s?n:'','right')+td(s&&g?g:'','right')+
+        td(main?bkMoney(s.gross):'','right')+td(main?bkMoney(s.comm+s.charge):'','right')+td(main?bkMoney(s.vat):'','right')+td(main&&s.refund>0.005?bkMoney(-s.refund):'','right')+
+        td(main?bkMoney(bkNet(s)):'','right')+td(main&&n?bkMoney(bkAdr(s.allIn-s.other,n)):'','right')+
+        '<td style="padding:3px 5px" title="'+esc(x.rule||'')+'">'+esc(bkWhat(x))+(x.awaiting?' <b style="color:#b8860b">⏳ not in Mercury yet</b>':'')+(x.linked?'':' <b style="color:var(--rr)">not linked</b>')+'</td>'+
+        td('<b>'+bkMoney(x.amount)+'</b>','right')+'</tr>'; }).join('')+
     '</tbody></table></div>';
   el.innerHTML=head+tb;
 }
@@ -779,8 +795,8 @@ function bkExcelRecon(){
     ws.getRow(1).font={bold:true}; ws.views=[{state:'frozen',ySplit:1}];
     var dt=function(d){ return d?new Date(d+'T12:00:00Z'):null; };
     rows.forEach(function(x){ var s=x.s||{}, o=x.o||{}, has=!!x.s, earn=has?(s.allIn-s.other):null, n=has?(s.nights||0):null;
-      ws.addRow([dt(x.payDate),x.bank,(x.inside?'↳ ':'')+x.kind,x.amount,x.rule,x.flat||'',x.channel||'',has?bkRevLbl(s):'',x.guest||'',has?(s.phone||''):'',
-        has?(s.smoobu||s.id||''):'',x.conf||'',has?(s.status||''):'',has?dt(s.booked):null,has?dt(s.checkIn):null,has?dt(s.checkOut):null,n,
+      ws.addRow([dt(x.payDate),x.bank,bkWhat(x)+(x.awaiting?' (not in Mercury yet)':''),x.amount,x.rule,x.flat||'',x.channel||'',has?bkRevLbl(s):'',x.guest||'',has?(s.phone||''):'',
+        has?(s.smoobu||s.id||''):'',bkReconRef(x),has?(s.status||''):'',has?dt(s.booked):null,has?dt(s.checkIn):null,has?dt(s.checkOut):null,n,
         has?s.adults:null,has?s.children:null,has?s.infants:null,has?s.guests:null,
         has?s.gross:null,has?s.comm:null,has?s.charge:null,has?s.vat:null,has?-(s.refund||0):null,has?bkNet(s):null,has?s.other:null,has?s.allIn:null,earn,(has&&n)?Math.round(earn/n*100)/100:null,
         x.stripeCharged||null,x.stripeFee||null,x.o?(o.cat||''):'',x.o?(o.note||''):'',x.linked?'yes':'NO',x.payout||'']); });

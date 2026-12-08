@@ -61,6 +61,7 @@ var HUB_FAST_SAVES = { props_set_fx: 1, props_other_rev_save: 1,                
                        props_set_pay: 1, props_set_guests: 1, props_set_real_dates: 1, props_vrbo_payout: 1, props_vrbo_actual: 1, props_review_set: 1, props_guest_refund: 1, props_elec_decide: 1, props_sync_all: 1, props_sync_status: 1,   // 4b (bookings) + guest refund (2026-10-21)
                        props_stripe_check: 1, props_stripe_link: 1,   // 5m (2026-10-18): Stripe saves on Supabase (hub-jobs holds the Stripe engine)
                        props_dismiss_elec: 1, props_review_phase: 1,   // 5n (2026-10-18): settings saves → hub_settings
+                       props_stripe_payouts: 1,   // 🏦 bank reconciliation: Stripe payouts (read, but it carries from/to — 2026-12-09)
                        props_set_recurring: 1,   // 5o (2026-10-18): the Close panel's recurring box → hub-jobs recur_write
                        props_mark_final: 1, props_objection_submit: 1, props_objection_reply: 1,   // 5r (2026-10-18): the partner side → hub-jobs
                        props_settings_save: 1,
