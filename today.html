@@ -303,8 +303,20 @@ function freeRuns(flat,cm,fromISO){
 }
 
 /* ---------- render ---------- */
+/* A MONTH PICKER LIKE THE PARTNER PAGE'S (Sarah 2026-12-12): month + year; the month-based cards (earnings tiles, By flat, free and blocked
+   nights, occupancy) follow it — «Happening today» and «Needs you» stay on today. Opens on the current month. */
+var TM=null, TMON_FULL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function tMonths(){ var set={}; Object.keys(D.pnl||{}).forEach(function(f){ Object.keys(D.pnl[f]||{}).forEach(function(m){ set[m]=1; }); }); set[D.meta.currentMonth]=1; return Object.keys(set).sort(); }
+function setTM(m){ TM=(m===D.meta.currentMonth)?null:m; render(); }
+function pickTY(y){ var ms=tMonths().filter(function(m){ return m.slice(0,4)===y; }); if(!ms.length) return; var cur=(TM||D.meta.currentMonth).slice(5,7), hit=ms.filter(function(m){ return m.slice(5,7)===cur; })[0]; setTM(hit||ms[ms.length-1]); }
+function tPicker(cmY){ var ms=tMonths(), y=cmY.slice(0,4), yrs=[]; ms.forEach(function(m){ var yy=m.slice(0,4); if(yrs.indexOf(yy)<0) yrs.push(yy); }); yrs.sort().reverse();
+  var st='font:inherit;font-size:13px;border:1px solid var(--line,#ecdede);border-radius:8px;padding:4px 8px;background:#fff';
+  return '<span style="display:inline-flex;gap:6px;align-items:center;margin-left:10px;vertical-align:middle"><select aria-label="Month" style="'+st+'" onchange="setTM(this.value)">'+
+    ms.filter(function(m){ return m.slice(0,4)===y; }).map(function(m){ return '<option value="'+m+'"'+(m===cmY?' selected':'')+'>'+TMON_FULL[+m.slice(5,7)-1]+(m===D.meta.currentMonth?' · now':'')+'</option>'; }).join('')+'</select>'+
+    '<select aria-label="Year" style="'+st+'" onchange="pickTY(this.value)">'+yrs.map(function(yy){ return '<option'+(yy===y?' selected':'')+'>'+yy+'</option>'; }).join('')+'</select>'+
+    (TM?'<a href="#" style="font-size:12px;font-weight:400" onclick="setTM(D.meta.currentMonth);return false">back to now</a>':'')+'</span>'; }
 function render(){
-  var cmY=D.meta.currentMonth, nmY=nextYm(cmY), pmY=prevYm(cmY);
+  var cmY=TM||D.meta.currentMonth, nmY=nextYm(cmY), pmY=prevYm(cmY), cmNow=mInfo(D.meta.currentMonth), pmNowY=prevYm(D.meta.currentMonth);
   var cm=mInfo(cmY), nm=mInfo(nmY), pm=mInfo(pmY), flats=airbnbFlats(), asOf=day(D.meta.asOf);
   $('#rib').innerHTML=authWho()+' · FX '+(D.meta.fx.current||'?')+' · '+(D._gen?new Date(D._gen).toLocaleDateString():'');
 
@@ -330,7 +342,7 @@ function render(){
   runs.sort(function(a,b){return b.val-a.val;});
 
   var d0=new Date(D.meta.asOf+'T00:00:00');
-  var h='<h1>Today <span class="h1s">'+d0.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+'</span></h1>';
+  var h='<h1>Today <span class="h1s">'+d0.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+'</span>'+tPicker(cmY)+'</h1>';
 
   // ---- 4 KPI tiles
   h+='<div class="kpis">';
@@ -349,7 +361,7 @@ function render(){
   h+='</tbody></table></div>';
 
   // ---- happening today
-  h+=happening(cm,asOf);
+  h+=happening(cmNow,asOf);   // today stays today, whatever month is picked
 
   // ---- free nights table
   if(runs.length){
@@ -368,7 +380,7 @@ function render(){
   }
 
   // ---- needs you
-  h+=needs(cm,pmY);
+  h+=needs(cmNow,pmNowY);
   h+=objAdminCard();
   h+=reviewCard();
   h+=ownerCard();
