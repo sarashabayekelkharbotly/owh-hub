@@ -311,7 +311,7 @@ function setTM(m){ TM=(m===D.meta.currentMonth)?null:m; render(); }
 function pickTY(y){ var ms=tMonths().filter(function(m){ return m.slice(0,4)===y; }); if(!ms.length) return; var cur=(TM||D.meta.currentMonth).slice(5,7), hit=ms.filter(function(m){ return m.slice(5,7)===cur; })[0]; setTM(hit||ms[ms.length-1]); }
 function tPicker(cmY){ var ms=tMonths(), y=cmY.slice(0,4), yrs=[]; ms.forEach(function(m){ var yy=m.slice(0,4); if(yrs.indexOf(yy)<0) yrs.push(yy); }); yrs.sort().reverse();
   var st='font:inherit;font-size:13px;border:1px solid var(--line,#ecdede);border-radius:8px;padding:4px 8px;background:#fff';
-  return '<span style="display:inline-flex;gap:6px;align-items:center;margin-left:10px;vertical-align:middle"><select aria-label="Month" style="'+st+'" onchange="setTM(this.value)">'+
+  return '<span style="display:inline-flex;gap:6px;align-items:center;margin-left:10px;vertical-align:middle"><select aria-label="Month" data-ym="off" style="'+st+'" onchange="setTM(this.value)">'+
     ms.filter(function(m){ return m.slice(0,4)===y; }).map(function(m){ return '<option value="'+m+'"'+(m===cmY?' selected':'')+'>'+TMON_FULL[+m.slice(5,7)-1]+(m===D.meta.currentMonth?' · now':'')+'</option>'; }).join('')+'</select>'+
     '<select aria-label="Year" style="'+st+'" onchange="pickTY(this.value)">'+yrs.map(function(yy){ return '<option'+(yy===y?' selected':'')+'>'+yy+'</option>'; }).join('')+'</select>'+
     (TM?'<a href="#" style="font-size:12px;font-weight:400" onclick="setTM(D.meta.currentMonth);return false">back to now</a>':'')+'</span>'; }
