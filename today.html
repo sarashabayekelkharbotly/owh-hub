@@ -79,7 +79,7 @@ a.tab{font-size:11px;color:var(--red);text-decoration:none;font-weight:700}
 </nav>
 
 <script src="vw1-plan.js?v=1"></script>
-<script src="auth.js?v=52b39705"></script>
+<script src="auth.js?v=844c36b4"></script>
 <script>
 /* CONFIG lives in auth.js: ENDPOINT + the session token. No password or shared
    secret in this file — who you are comes from the signed-in session. */
@@ -100,9 +100,32 @@ function fetchOnce(){ return api('props_get_all',{scope:'live'}).then(function(j
 function cache(){ try{return JSON.parse(localStorage.getItem('owh_today'));}catch(e){return null;} }
 function showErr(e){ if(D)return; $('#app').innerHTML='<div class="err">Couldn\'t reach the endpoint.<br><span class="muted">'+(e&&e.message||'')+'</span></div>'; }
 var ALERTS=null;
+/* ⭐ DIRECT-BOOKING REVIEWS (Sarah 2026-12-15): what guests sent from the review link in Dani's checkout message */
+var GREV=null, GREVOPEN=false;
+function fetchGRev(){ api('props_guest_reviews').then(function(j){ if(j&&j.ok){ GREV=j; render(); } }).catch(function(){}); }
+function guestRevCard(){
+  if(!GREV) return '';
+  var R=GREV.reviews||[], n=R.length;
+  var avg=function(k){ var v=R.map(function(r){ return +r[k]||0; }).filter(function(x){ return x>0; }); return v.length?(v.reduce(function(a,b){ return a+b; },0)/v.length).toFixed(2):'—'; };
+  var stars=function(x){ x=+x||0; return x?'<span style="color:#c83a36">'+'★'.repeat(x)+'</span><span style="color:#e2cfcb">'+'★'.repeat(5-x)+'</span>':'—'; };
+  var h='<div class="card"><h3>⭐ Direct-booking reviews<span class="rt">'+n+' received · '+(GREV.sent||0)+' links made</span></h3>';
+  if(!n) return h+'<div class="muted" style="font-size:12.5px">None yet — the link goes out with Dani\'s check-out message for Direct bookings.</div></div>';
+  var C=[['overall','Overall'],['cleanliness','Cleanliness'],['accuracy','Accuracy'],['checkin','Check-in'],['communication','Communication'],['location','Location'],['value','Value']];
+  h+='<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-bottom:8px">'+C.map(function(c){ return '<span>'+c[1]+' <b>'+avg(c[0])+'</b></span>'; }).join('')+'</div>';
+  (GREVOPEN?R:R.slice(0,3)).forEach(function(r){
+    h+='<div style="border-top:1px solid var(--line);padding:8px 0;font-size:12.5px"><div><b>'+esc(r.guest)+'</b> · '+esc(r.flat)+' · '+esc(r.ci)+' → '+esc(r.co)+' · '+stars(r.overall)+' <span class="muted">('+esc(r.at)+(r.lang==='ar'?' · AR':'')+')</span></div>'+
+       '<div class="muted">'+C.slice(1).map(function(c){ return c[1]+' '+(r[c[0]]||'—'); }).join(' · ')+(r.bookAgain?' · book again: '+esc(r.bookAgain):'')+'</div>'+
+       (r.publicText?'<div style="margin-top:3px">📝 '+esc(r.publicText)+'</div>':'')+
+       (r.privateText?'<div style="margin-top:3px">🔒 '+esc(r.privateText)+'</div>':'')+
+       (r.improve?'<div style="margin-top:3px">🔧 '+esc(r.improve)+'</div>':'')+
+       '<div class="muted" style="margin-top:3px">Quote on website: '+(r.quoteOk?'yes, as «'+esc(r.quoteName||r.guest)+'»':'no')+'</div></div>';
+  });
+  if(n>3) h+='<a href="#" style="font-size:12px" onclick="GREVOPEN=!GREVOPEN;render();return false">'+(GREVOPEN?'show fewer':'show all '+n)+'</a>';
+  return h+'</div>';
+}
 var RVW=null, RVWBUSY={}, RVWSHOW=false;      // review bookings: the list from the server, ids being saved, the flagged list open or not
 var OBJX=null, OBJR={}, OBJBUSY={};      // owner questions & objections: the log, unsent reply drafts, ids being sent
-function onData(j,fromCache){ D=j.data; D._gen=j.generatedAt; STAYS=mergeStays(D.stays); try{ if(!fromCache)localStorage.setItem('owh_today',JSON.stringify(j)); }catch(e){} render(); demoTab(); if(!fromCache)fetchAlerts(); fetchObjs(); fetchReview(); }
+function onData(j,fromCache){ D=j.data; D._gen=j.generatedAt; STAYS=mergeStays(D.stays); try{ if(!fromCache)localStorage.setItem('owh_today',JSON.stringify(j)); }catch(e){} render(); demoTab(); if(!fromCache)fetchAlerts(); fetchObjs(); fetchReview(); fetchGRev(); }
 /* The Demo tab exists only while demo mode is switched on — the switch itself is the on/off signal,
    so there is nothing extra to remember to hide before or after a partner meeting. The demo flat is
    never in this screen's data either way; this is only a way in. */
@@ -383,6 +406,7 @@ function render(){
   h+=needs(cmNow,pmNowY);
   h+=objAdminCard();
   h+=reviewCard();
+  h+=guestRevCard();
   h+=ownerCard();
   h+=stripeCard();
   h+=adjustCard();   // 🛠 real dates + VRBO numbers (v244)
