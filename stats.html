@@ -79,7 +79,7 @@ table.t{width:100%;border-collapse:collapse;font-size:12px}
 
 <script src="partner-core.js?v=22"></script>
 <script src="vw1-plan.js?v=1"></script>
-<script src="auth.js?v=844c36b4"></script>
+<script src="auth.js?v=877759ee"></script>
 <script>
 /* CONFIG (ENDPOINT + session) lives in auth.js */
 
@@ -542,9 +542,82 @@ function secReturn(){
 function render(){
   if(!allMonths().length){ document.getElementById('app').innerHTML='<div class="card muted">No months yet.</div>'; return; }
   var h='<div class="scope" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+scopeSeg()+curSeg()+'</div>';
-  h+=secDelta()+secCalendar()+secRevenue()+secTarget()+secCosts()+secAttribution()+secOccAdr()+secNights()+secVolumes()+secChannel()+secPay()+secAdrTable()+secMargin()+secVarCost()+secUnitTrend()+secFx()+secRepairs()+secReturn()+'<div class="inv" id="invPartner"></div>'+secForecast();
+  h+=secDelta()+secCalendar()+secRevenue()+secTarget()+secCosts()+secAttribution()+secOccAdr()+secNights()+secVolumes()+secChannel()+secPay()+secAdrTable()+secMargin()+secVarCost()+secUnitTrend()+secFx()+secRepairs()+secReturn()+'<div class="inv" id="invPartner"></div>'+secForecast()+secReviews();
   document.getElementById('app').innerHTML=h;
   invPartnerFill(); fcFill();
+}
+
+/* ================= ⭐ REVIEWS (Sarah 2026-12-16) — Direct (our review page) + Airbnb / Booking.com (imported from the hosts'
+   dashboards). Filters: home · channel · dates · stars. Booking.com scores /10: shown ÷2 on the 5 scale, the /10 beside it. ================= */
+var RV=null, RVERR='', RVF={flats:[], ch:[], from:'', to:'', stars:'all'}, RVOPEN={};
+var RV_CH=[['direct','Direct'],['airbnb','Airbnb'],['booking','Booking.com']];
+var RV_CATS=[['cleanliness','Cleanliness'],['accuracy','Accuracy'],['checkin','Check-in'],['communication','Communication'],['location','Location'],['value','Value']];
+function fetchReviews(){ api('props_reviews_all').then(function(j){ if(!j||!j.ok) throw new Error(j&&(j.error||j.code)||'bad'); RV=j.reviews||[]; RVERR=''; render(); })
+  .catch(function(e){ RVERR=String(e&&e.message||e); RV=RV||[]; render(); }); }
+function rv5(r,v){ return v==null?null:(r.scale===10?v/2:v); }
+function rvChLbl(k){ var x=RV_CH.filter(function(c){ return c[0]===k; })[0]; return x?x[1]:k; }
+function rvToggle(kind,v){ var a=RVF[kind], i=a.indexOf(v); if(i>-1) a.splice(i,1); else a.push(v); render(); }
+function rvSet(kind,v){ RVF[kind]=v; render(); }
+function rvAll(kind){ RVF[kind]=[]; render(); }
+function rvMore(id){ RVOPEN[id]=!RVOPEN[id]; render(); }
+function rvList(){ return (RV||[]).filter(function(r){
+  if(RVF.flats.length && RVF.flats.indexOf(r.flat)<0) return false;
+  if(RVF.ch.length && RVF.ch.indexOf(r.src)<0) return false;
+  if(RVF.from && r.date<RVF.from) return false; if(RVF.to && r.date>RVF.to) return false;
+  var o=rv5(r,r.overall); if(RVF.stars==='hi' && !(o!=null&&o>=4)) return false; if(RVF.stars==='lo' && !(o!=null&&o<4)) return false;
+  return true; }); }
+function rvAvg(rows,get){ var s=0,n=0; rows.forEach(function(r){ var v=get(r); if(v!=null&&!isNaN(v)){ s+=+v; n++; } }); return n?s/n:null; }
+function rvF(v){ return v==null?'—':(Math.round(v*100)/100).toFixed(2); }
+function rvStars(v){ if(v==null) return ''; var n=Math.round(v); return '<span style="color:#c83a36;letter-spacing:1px">'+'★★★★★'.slice(0,n)+'</span><span style="color:#e3d3d3;letter-spacing:1px">'+'★★★★★'.slice(0,5-n)+'</span>'; }
+function rvChips(kind,opts){ var a=RVF[kind]; return '<div class="seg"><button class="'+(a.length?'':'on')+'" onclick="rvAll(\''+kind+'\')">All</button>'+
+  opts.map(function(o){ return '<button class="'+(a.indexOf(o[0])>-1?'on':'')+'" onclick="rvToggle(\''+kind+'\',\''+esc(o[0])+'\')">'+esc(o[1])+'</button>'; }).join('')+'</div>'; }
+function rvText(id,lbl,t){ if(!t) return ''; var long=t.length>220, open=RVOPEN[id];
+  return '<div style="margin-top:4px;font-size:12px;line-height:1.5"><span class="muted" style="font-weight:700">'+lbl+'</span> <span style="white-space:pre-wrap;unicode-bidi:plaintext">'+esc(long&&!open?t.slice(0,220)+'…':t)+'</span>'+
+    (long?' <a href="javascript:void 0" onclick="rvMore(\''+esc(id)+'\')" style="color:var(--red);font-size:11px">'+(open?'less':'more')+'</a>':'')+'</div>'; }
+function secReviews(){
+  var h='<div class="card" id="reviews"><h3>⭐ Reviews<span class="rt">Direct from our review page · Airbnb and Booking.com imported</span></h3>';
+  if(RV===null){ if(!secReviews._asked){ secReviews._asked=1; fetchReviews(); } return h+'<span class="muted">Loading reviews…</span></div>'; }
+  if(RVERR) h+='<div class="note" style="color:var(--rr)">Couldn\'t load reviews: '+esc(RVERR)+'</div>';
+  var flats={}; (RV||[]).forEach(function(r){ if(r.flat) flats[r.flat]=1; });
+  var fl=allFlats().filter(function(f){ return flats[f]; }).concat(Object.keys(flats).filter(function(f){ return allFlats().indexOf(f)<0; }).sort());
+  h+='<div class="rowbtns"><span class="muted">Home</span>'+rvChips('flats',fl.map(function(f){ return [f,f]; }))+'</div>';
+  h+='<div class="rowbtns"><span class="muted">Channel</span>'+rvChips('ch',RV_CH)+'<span class="muted" style="margin-left:6px">Stars</span>'+
+     '<div class="seg">'+[['all','All'],['hi','4★ and up'],['lo','Below 4★']].map(function(o){ return '<button class="'+(RVF.stars===o[0]?'on':'')+'" onclick="rvSet(\'stars\',\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div></div>';
+  h+='<div class="rowbtns"><span class="muted">From</span><input type="date" value="'+esc(RVF.from)+'" onchange="rvSet(\'from\',this.value)" style="font-family:inherit;font-size:11px;padding:2px 4px;border:1px solid var(--line);border-radius:6px">'+
+     '<span class="muted">to</span><input type="date" value="'+esc(RVF.to)+'" onchange="rvSet(\'to\',this.value)" style="font-family:inherit;font-size:11px;padding:2px 4px;border:1px solid var(--line);border-radius:6px">'+
+     ((RVF.from||RVF.to)?'<a href="javascript:void 0" onclick="RVF.from=\'\';RVF.to=\'\';render()" style="color:var(--red);font-size:11px">clear dates</a>':'')+'</div>';
+  var L=rvList();
+  if(!(RV||[]).length) return h+'<div class="muted">No reviews yet.</div></div>';
+  if(!L.length) return h+'<div class="muted">No reviews match these filters.</div></div>';
+  /* averages — one row per channel present, then the total; counts add up to the total */
+  var chs=RV_CH.map(function(c){ return c[0]; }).filter(function(k){ return L.some(function(r){ return r.src===k; }); });
+  L.forEach(function(r){ if(chs.indexOf(r.src)<0) chs.push(r.src); });
+  var row=function(lbl,rows,bold){ var ov=rvAvg(rows,function(r){ return rv5(r,r.overall); }), b10=rows.filter(function(r){ return r.scale===10; });
+    var t='<tr'+(bold?' style="font-weight:700;border-top:2px solid var(--line)"':'')+'><td>'+lbl+'</td><td>'+rows.length+'</td><td>'+rvF(ov)+
+      (b10.length&&b10.length===rows.length?' <span class="muted">('+rvF(rvAvg(rows,function(r){ return r.overall; }))+'/10)</span>':'')+'</td>';
+    RV_CATS.forEach(function(c){ t+='<td>'+rvF(rvAvg(rows,function(r){ return rv5(r,r.cats&&r.cats[c[0]]); }))+'</td>'; });
+    return t+'</tr>'; };
+  h+='<table class="t"><thead><tr><th>Channel</th><th>Reviews</th><th>Overall</th>'+RV_CATS.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'</tr></thead><tbody>';
+  chs.forEach(function(k){ h+=row(rvChLbl(k),L.filter(function(r){ return r.src===k; })); });
+  h+=row('Total',L,true)+'</tbody></table>';
+  /* Booking.com's own categories, as Booking.com scores them (/10) */
+  var bk=L.filter(function(r){ return r.src==='booking'&&r.extra; });
+  if(bk.length){ var keys={}; bk.forEach(function(r){ Object.keys(r.extra||{}).forEach(function(k){ if(!isNaN(parseFloat(r.extra[k]))) keys[k]=1; }); });
+    var ks=Object.keys(keys); if(ks.length) h+='<div class="note">Booking.com categories (/10): '+ks.map(function(k){ return esc(k)+' '+rvF(rvAvg(bk,function(r){ var v=parseFloat((r.extra||{})[k]); return isNaN(v)?null:v; })); }).join(' · ')+'</div>'; }
+  h+='<div class="note">Scores on the 5-star scale; Booking.com\'s /10 scores are halved to compare. A blank (—) means the channel doesn\'t ask that question.</div>';
+  /* history, newest first */
+  h+='<div style="margin-top:10px">';
+  L.forEach(function(r){ var o=rv5(r,r.overall), id=r.src+'|'+r.id;
+    h+='<div style="border-top:1px solid var(--line);padding:8px 0">'+
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px"><span><b class="bname" style="unicode-bidi:isolate">'+esc(r.guest||'Guest')+'</b> · '+esc(r.flat||'—')+' · '+esc(rvChLbl(r.src))+
+      (r.ci?' · <span class="muted">'+esc(r.ci)+' → '+esc(r.co)+'</span>':'')+'</span><span>'+rvStars(o)+' <b>'+rvF(o)+'</b>'+(r.scale===10&&r.overall!=null?' <span class="muted">('+rvF(r.overall)+'/10)</span>':'')+
+      ' <span class="muted">'+esc(r.date)+'</span></span></div>'+
+      (function(){ var cs=RV_CATS.filter(function(c){ return r.cats&&r.cats[c[0]]!=null; }); return cs.length?'<div class="muted" style="margin-top:2px">'+cs.map(function(c){ return c[1]+' '+rvF(rv5(r,r.cats[c[0]])); }).join(' · ')+'</div>':''; })()+
+      (r.src==='booking'&&r.extra?(function(){ var ks=Object.keys(r.extra).filter(function(k){ return !isNaN(parseFloat(r.extra[k])); }); return ks.length?'<div class="muted">'+ks.map(function(k){ return esc(k)+' '+r.extra[k]; }).join(' · ')+' <span>(/10)</span></div>':''; })():'')+
+      rvText(id+'|p','Review:',r.pub)+rvText(id+'|v','Private:',r.priv)+rvText(id+'|i',r.src==='booking'?'Disliked:':'Improve:',r.improve)+rvText(id+'|r','Our reply:',r.reply)+
+      (r.src==='direct'&&(r.bookAgain||r.quoteOk)?'<div class="muted" style="margin-top:3px">'+(r.bookAgain?'Book directly again: '+esc(r.bookAgain):'')+(r.quoteOk?(r.bookAgain?' · ':'')+'May quote as «'+esc(r.quoteName||r.guest)+'»':'')+'</div>':'')+
+      '</div>'; });
+  return h+'</div></div>';
 }
 
 /* ================= FORECAST (Sarah 2026-10-19/20) — OWH's own screen only until she has verified it =================

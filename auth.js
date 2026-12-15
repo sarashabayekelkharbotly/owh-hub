@@ -56,7 +56,7 @@ var PGA_TTL = 90000;
 function pgaKey(body) { return 'owh_pga|' + body.fn + '|' + (body.scope || '') + (body.asPartner ? '|as:' + body.asPartner : ''); }   // v229: each partner preview is its own entry
 /* calls that only READ — they never invalidate anything, and the first few may be served by the fast copy */
 var HUB_READS = { people_get: 1, bot_updates: 1, props_settings_get: 1, props_get_all: 1, props_alerts: 1, validate: 1, props_review_list: 1, props_objections: 1, props_objections_mine: 1, props_guest_index: 1,
-                  props_stay_finder: 1, props_revenue_detail: 1, props_stripe_month: 1, props_other_rev: 1, props_recurring: 1, props_close_readiness: 1, props_guest_reviews: 1 };
+                  props_stay_finder: 1, props_revenue_detail: 1, props_stripe_month: 1, props_other_rev: 1, props_recurring: 1, props_close_readiness: 1, props_guest_reviews: 1, props_reviews_all: 1 };
 var HUB_FAST_SAVES = { props_set_fx: 1, props_other_rev_save: 1,                                   // Phase 4a (Close group) — see fastSave_
                        props_set_pay: 1, props_set_guests: 1, props_set_real_dates: 1, props_vrbo_payout: 1, props_vrbo_actual: 1, props_review_set: 1, props_guest_refund: 1, props_elec_decide: 1, props_sync_all: 1, props_sync_status: 1,   // 4b (bookings) + guest refund (2026-10-21)
                        props_stripe_check: 1, props_stripe_link: 1,   // 5m (2026-10-18): Stripe saves on Supabase (hub-jobs holds the Stripe engine)
@@ -68,7 +68,7 @@ var HUB_FAST_SAVES = { props_set_fx: 1, props_other_rev_save: 1,                
                        people_get: 1, people_save: 1, people_remove: 1, people_signout: 1, bot_save: 1, bot_updates: 1, bot_test: 1, bot_message: 1 };   // the People screen (2026-10-18)   // Phase 6 (2026-10-18): the settings tabs (settings.html)
 var HUB_FAST_FNS = { props_settings_get: 1, props_get_all: 1, props_alerts: 1, props_review_list: 1, props_objections: 1, props_objections_mine: 1,
                      props_close_readiness: 1, props_other_rev: 1, props_recurring: 1, props_stripe_month: 1,
-                     props_guest_index: 1, props_revenue_detail: 1, props_stay_finder: 1, props_guest_reviews: 1 };   // 5k-5 (2026-10-18): computed live on Supabase
+                     props_guest_index: 1, props_revenue_detail: 1, props_stay_finder: 1, props_guest_reviews: 1, props_reviews_all: 1 };   // 5k-5 (2026-10-18): computed live on Supabase
 function api(fn, extra) {
   var body = { fn: fn };
   if (extra) for (var k in extra) body[k] = extra[k];
