@@ -97,7 +97,7 @@ select{font-family:inherit;font-size:12px;border:1px solid var(--line);border-ra
 .kt{background:var(--white);border:1px solid var(--line);border-radius:11px;padding:8px 10px}
 .kt .kpi-v{font-size:19px}
 .pbar{height:8px;border-radius:5px;background:#efe6e6;margin:5px 0 3px;overflow:hidden}.pbar i{display:block;height:8px;border-radius:5px;background:var(--red)}
-.cal{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin-top:6px}.cal i{display:block;height:13px;border-radius:3px;background:#efe6e6}.cal i.b{background:var(--red)}.cal i.r{background:#e0b25c}
+.cal{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin-top:6px}.cal i{display:block;height:13px;border-radius:3px;background:#efe6e6}.cal i.b{background:var(--red)}.cal i.r{background:#e0b25c}.cal i.k{background:repeating-linear-gradient(135deg,#8f8585 0 3px,#b3a9a9 3px 6px)}
 .tabbar .tab{flex:1;text-align:center;padding:7px 2px 8px;font-size:10px;color:var(--soft);text-decoration:none;font-weight:600;border-top:2px solid transparent}
 .tabbar .tab .ti{display:block;font-size:17px;line-height:1.15;margin-bottom:1px}
 .tabbar .tab.active{color:var(--red);border-top-color:var(--red)}
@@ -600,11 +600,12 @@ function render(){
 
 
     vb+='<div class="card"><h3>Nights booked in '+monLabel(MONTH)+' <span class="muted" style="float:right">'+Math.round(cm.k.occ*100)+'% occupied</span></h3><div class="cal">'+(function(){
-         var n=PC.daysIn(MONTH), out='', sts=staysIn(MONTH);
+         var n=PC.daysIn(MONTH), out='', sts=staysIn(MONTH), f0=myFlat(), blk=(DATA.stays||[]).filter(function(s){ return s.flat===f0 && (s.portal==='Blocked'||/^block/i.test(s.status||'')) && s.checkIn && s.checkOut; });
          for(var d=1;d<=n;d++){ var ds=MONTH+'-'+('0'+d).slice(-2), cls='';
            sts.forEach(function(s){ if(s.checkIn.slice(0,10)<=ds && ds<s.checkOut.slice(0,10)) cls=(s.review?'r':(cls==='r'?'r':'b')); });
-           out+='<i class="'+cls+'" title="'+d+' '+monShort(MONTH)+'"></i>'; }
-         return out; })()+'</div><p class="note">Filled squares are booked nights, one per day of the month; amber is a review booking.</p></div>';
+           if(!cls) blk.forEach(function(s){ if(s.checkIn.slice(0,10)<=ds && ds<s.checkOut.slice(0,10)) cls='k'; });
+           out+='<i class="'+cls+'" title="'+d+' '+monShort(MONTH)+(cls==='k'?' · blocked':'')+'"></i>'; }
+         return out; })()+'</div><p class="note">Filled squares are booked nights, one per day of the month; amber is a review booking; grey is a blocked night (closed for booking — not counted as occupied).</p></div>';
     var chN={Airbnb:0,Booking:0,Direct:0}, chT=0;
     staysIn(MONTH).forEach(function(s){ var n=nightsOf(s,MONTH), k=dotFor(s.portal)==='d-air'?'Airbnb':(dotFor(s.portal)==='d-book'?'Booking':'Direct'); chN[k]+=n; chT+=n; });
     var chP={}; (function(){ var ks=['Airbnb','Booking','Direct'], fl=0, rem=[]; ks.forEach(function(k){ var ex=chT?100*chN[k]/chT:0; chP[k]=Math.floor(ex); fl+=chP[k]; rem.push([k,ex-Math.floor(ex)]); }); rem.sort(function(a,b){ return b[1]-a[1]; }); for(var q=0;q<100-fl&&chT;q++) chP[rem[q%3][0]]++; })();
