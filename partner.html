@@ -406,7 +406,7 @@ function excelCard(){
 /* Cost descriptions are our internal working notes. A partner wants "what was this", not our
    reasoning — so drop bracketed asides and keep the opening clause. */
 function shortDesc(t){
-  var s=(t||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+  var s=(t||'').replace(/ — \d+ items? from /,' from ').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
   if(s.length>52){
     var cut=s.slice(0,52), b=Math.max(cut.lastIndexOf(', '), cut.lastIndexOf(' — '), cut.lastIndexOf('; '));
     s=(b>18 ? cut.slice(0,b) : cut.replace(/\s+\S*$/,''))+'…';
@@ -415,6 +415,15 @@ function shortDesc(t){
 }
 function dotFor(p){ var s=(p||'').toLowerCase();
   return s.indexOf('airbnb')>-1?'d-air':(s.indexOf('booking')>-1?'d-book':'d-dir'); }
+
+/* PIECES, not lines (Sarah 2026-12-24: «7 items» counted the kinds, and the same thing in two colours came twice). Rows with the
+   same name and price become one, and the entry says how many pieces were sent. it = [name, qty, unit price, value] */
+function mergeItems(items){
+  var by={}, out=[];
+  (items||[]).forEach(function(x){ var k=x[0]+'|'+x[2]; if(!by[k]){ by[k]=[x[0],0,x[2],0]; out.push(by[k]); } by[k][1]+=Number(x[1])||0; by[k][3]+=Number(x[3])||0; });
+  return out;
+}
+function piecesOf(items){ var n=Math.round((items||[]).reduce(function(a,x){ return a+(Number(x[1])||0); },0)*100)/100; return n+' piece'+(n===1?'':'s'); }
 
 /* ---- cost lines, in the mock-up's order ---- */
 var ORDER=PC.ORDER, LABEL=PC.LABEL, CATMAP=PC.CATMAP;
@@ -430,9 +439,9 @@ function toggleDrill(k){ OPEN[k]=!OPEN[k]; render(); }
 function suItemRow(x, ik, rec, showCat){
   var has=!!(x[5]&&x[5].length), op=has&&!!OPEN[ik];
   var h='<tr'+(has?' class="hasit'+(op?' op':'')+'" onclick="event.stopPropagation();toggleDrill(\''+ik+'\')"':'')+'><td style="white-space:nowrap">'+dayLabel(x[0])+'</td><td>'+esc(shortDesc(x[1]))+
-        (showCat?' <span class="muted">· '+esc(LABEL[x[4]]||x[4])+'</span>':'')+(has?' <span style="color:var(--soft);font-size:9.5px">· '+x[5].length+' item'+(x[5].length===1?'':'s')+'</span>':'')+
+        (showCat?' <span class="muted">· '+esc(LABEL[x[4]]||x[4])+'</span>':'')+(has?' <span style="color:var(--soft);font-size:9.5px">· '+piecesOf(x[5])+'</span>':'')+
         '</td><td style="text-align:right">'+fmt(conv(x[2],x[3],rec))+'</td></tr>';
-  if(op) x[5].forEach(function(y){ h+='<tr class="it"><td></td><td>'+esc(y[0])+' · '+y[1]+' × '+fmt(conv(y[2],x[3],rec))+'</td><td style="text-align:right">'+fmt(conv(y[3],x[3],rec))+'</td></tr>'; });
+  if(op) mergeItems(x[5]).forEach(function(y){ h+='<tr class="it"><td></td><td>'+esc(y[0])+' · '+y[1]+' × '+fmt(conv(y[2],x[3],rec))+'</td><td style="text-align:right">'+fmt(conv(y[3],x[3],rec))+'</td></tr>'; });
   return h;
 }
 function drillBlock(key){
@@ -447,11 +456,11 @@ function drillBlock(key){
     list.forEach(function(t,ix){
       var ik='it|'+key+'|'+ym+'|'+ix, has=!!(t.items&&t.items.length), op=has&&!!OPEN[ik];
       var big=((t.currency==='USD')?t.amount:(rr?t.amount/rateFor(rr):0))>100;
-      out+='<tr'+(has?' class="hasit'+(op?' op':'')+'" onclick="toggleDrill(\''+ik+'\')" title="'+(op?'Hide':'Show')+' the items"':'')+'><td style="white-space:nowrap">'+dayLabel(t.date)+'</td><td>'+esc(shortDesc(String(t.desc||'').replace(/\s*· shared, your share.*$/,'')))+(/· shared, your share ([\d.]+%)/.test(String(t.desc||''))?' <span class="muted" style="white-space:nowrap">· your share '+String(t.desc).match(/· shared, your share ([\d.]+%)/)[1]+'</span>':'')+(has?' <span style="color:var(--soft);font-size:9.5px">· '+t.items.length+' item'+(t.items.length===1?'':'s')+'</span>':'')+
+      out+='<tr'+(has?' class="hasit'+(op?' op':'')+'" onclick="toggleDrill(\''+ik+'\')" title="'+(op?'Hide':'Show')+' the items"':'')+'><td style="white-space:nowrap">'+dayLabel(t.date)+'</td><td>'+esc(shortDesc(String(t.desc||'').replace(/\s*· shared, your share.*$/,'')))+(/· shared, your share ([\d.]+%)/.test(String(t.desc||''))?' <span class="muted" style="white-space:nowrap">· your share '+String(t.desc).match(/· shared, your share ([\d.]+%)/)[1]+'</span>':'')+(has?' <span style="color:var(--soft);font-size:9.5px">· '+piecesOf(t.items)+'</span>':'')+
            (big?' <a href="#" style="color:var(--red);font-size:9.5px;white-space:nowrap" onclick="event.stopPropagation();askDoc(\''+encodeURIComponent('Please send the supporting document for the '+monLabel(ym)+' entry: '+dayLabel(t.date)+' · '+shortDesc(t.desc)+' · '+fmt(conv(t.amount,t.currency,rr))+' '+CUR)+'\');return false">request document</a>':'')+
            '</td><td style="text-align:right">'+fmt2(conv(t.amount,t.currency,rr))+'</td></tr>';
       /* the items under the entry (2026-11-06): name · qty × unit price, value — they add up to the entry */
-      if(op) t.items.forEach(function(x){
+      if(op) mergeItems(t.items).forEach(function(x){
         out+='<tr class="it"><td></td><td>'+esc(x[0])+' · '+x[1]+' × '+fmt2(conv(x[2],t.currency,rr))+'</td><td style="text-align:right">'+fmt2(conv(x[3],t.currency,rr))+'</td></tr>';
       });
     });
