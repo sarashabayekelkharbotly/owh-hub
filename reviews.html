@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Hub · Reviews</title>
+<link rel="icon" href="hub-logo.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+:root{--blush:#f9f0f0;--red:#cc5f5f;--blue:#b8c9d9;--ink:#1a1a1a;--soft:#6b6b6b;--white:#fff;--line:#ecdede;--grey:#f6f2f2;--g:#3a7d4d;--rr:#cc5f5f;--amber:#e8b45f;
+--c-earn:#4a7fb5;--c-net:#3a7d4d;--c-cost:#cc5f5f;--c-khaled:#7a9ac4;--c-sarah:#cf8f6f;--c-occ:#8fb0cc;
+--ch-airbnb:#e0798a;--ch-booking:#4a7fb5;--ch-direct:#6f9a76;--ch-test:#b9a9c9}
+*{box-sizing:border-box}
+body{margin:0;background:#dcd0d0;font-family:'Cairo',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;padding:0 0 calc(84px + env(safe-area-inset-bottom))}
+.frame{max-width:900px;margin:16px auto;background:var(--white);border:1px solid var(--line);border-radius:20px;box-shadow:0 5px 24px rgba(0,0,0,.10);overflow:hidden}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:11px 15px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px;white-space:nowrap;flex:none}.brand .r{color:var(--red)}.brand .logo{width:26px;height:26px;border-radius:6px;flex:none}.brand .bs{font-weight:600;font-size:11.5px;color:var(--soft);border-left:1px solid var(--line);padding-left:7px}
+.rib{font-size:10px;color:#4c4040;text-align:right;line-height:1.5}.rib b{color:#1a1a1a}
+.body{padding:13px;background:var(--blush)}
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:900px;display:flex;background:var(--white);border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -3px 16px rgba(0,0,0,.08);z-index:20;padding-bottom:env(safe-area-inset-bottom)}   /* always on screen, like الكنترول (Sarah 2026-10-23) */
+.tabbar .tab{flex:1;text-align:center;padding:7px 1px 8px;font-size:9.5px;color:var(--soft);text-decoration:none;font-weight:600;border-top:2px solid transparent}
+.tabbar .tab .ti{display:block;font-size:16px;line-height:1.15;margin-bottom:1px}
+.tabbar .tab.active{color:var(--red);border-top-color:var(--red)}
+.scope{margin-bottom:10px}
+.seg{display:inline-flex;background:var(--white);border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;font-family:inherit;font-size:11px;font-weight:700;color:var(--soft);padding:4px 9px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--red);color:#fff}
+.card{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:13px;font-weight:700}
+.card h3 .rt{float:right;font-weight:400;color:var(--soft);font-size:11px}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+svg{width:100%;height:auto;max-width:860px;display:block}
+svg text{font-family:'Cairo',sans-serif}
+.legend{font-size:10px;color:var(--soft);margin-top:5px;display:flex;gap:12px;flex-wrap:wrap}
+/* item 8 — the bookings behind a bar: a ledger grouped by flat, dates first, names given room */
+.bdrill{margin-top:8px;border:1px solid var(--line,#ecdede);border-radius:10px;padding:8px 12px;background:#fbf7f7}
+.bdrill h4{margin:0 0 6px;font-size:12.5px;display:flex;justify-content:space-between;align-items:baseline}
+.bdrill h4 .x{cursor:pointer;color:var(--soft);font-weight:400;font-size:11px}
+.bdrill table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+.bdrill td{padding:3px 6px;border-bottom:1px solid #f0e6e6;text-align:right;white-space:nowrap}
+.bdrill td.bdate{width:88px;text-align:left;color:var(--soft);font-size:10.5px}
+.bdrill td.bguest{text-align:left;overflow:hidden;text-overflow:ellipsis}
+.bdrill td.bnum,.bdrill th.bnum{width:64px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bdrill th{padding:3px 6px;color:var(--soft);font-weight:600;font-size:10px;text-align:right;border-bottom:1px solid #e8dcdc}
+.bdrill td.bval{width:86px;font-weight:600}
+.bdrill .bname{unicode-bidi:isolate}
+.bdrill .bnote{font-size:10px;color:var(--soft);font-weight:400}
+.bdrill .bflat td{background:#f3eaea;font-weight:700;border-bottom:0;padding-top:6px}
+.bdrill .btot td{font-weight:700;border-top:2px solid var(--line,#ecdede);border-bottom:0;padding-top:5px}
+.bhit{cursor:pointer}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.csub{font-size:10.5px;color:var(--soft);margin-bottom:6px}
+.note{font-size:10px;color:var(--soft);margin-top:5px}
+table.t{width:100%;border-collapse:collapse;font-size:12px}
+.t th,.t td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+.t th:first-child,.t td:first-child{text-align:left}
+.t thead th{font-size:9.5px;color:var(--soft)}
+.t td.neg{color:var(--rr)}
+.muted{color:var(--soft);font-size:11px}
+.inv table.d{width:100%;border-collapse:collapse;font-size:12px}.inv table.d td,.inv table.d th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}.inv .r{text-align:right!important}.inv tr.net td{font-weight:700;border-top:2px solid var(--ink)}.inv tr.subrow td{color:var(--soft);font-size:11px;padding-left:14px}.inv h3{margin:0 0 6px}
+.err{background:#f6e3e3;border:1px solid #e6b9b9;border-radius:10px;padding:12px;font-size:13px}
+.f{display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.f .l{width:52px;flex:none;color:var(--soft);font-size:11px;font-weight:600}
+.f select,.f input{font-family:inherit;font-size:16px;padding:4px 7px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-width:0}
+.f select{flex:1 1 110px;max-width:220px}
+.f input[type=search]{flex:1;min-width:140px}
+@media(min-width:700px){.f select,.f input{font-size:12px}}
+.sum{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:baseline;font-size:12px}.sum .big{font-size:20px;font-weight:700}
+.lnk{border:0;background:none;color:var(--red);font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;padding:4px 0}
+.wide{overflow-x:auto}
+.rv{border-top:1px solid var(--line);padding:9px 0}.rv:first-child{border-top:0;padding-top:2px}
+.rvh{display:flex;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;font-size:12px}
+.rvt{margin-top:4px;font-size:12.5px;line-height:1.55}.rvt span.x{white-space:pre-wrap;unicode-bidi:plaintext;overflow-wrap:anywhere}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:9px;font-size:11.5px;color:var(--soft)}
+.pager button{border:1px solid var(--line);background:#fff;border-radius:9px;font-family:inherit;font-weight:700;font-size:12px;color:var(--red);padding:7px 14px;cursor:pointer}
+.pager button:disabled{color:#c9bcbc;cursor:default}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="topbar">
+    <div class="brand"><img class="logo" src="hub-logo.png" alt="The Hub"><span class="bn">The Hub</span><span class="bs">Reviews</span></div>
+    <div class="rib" id="rib"></div>
+  </div>
+  <div class="body"><div id="app"><div class="card"><span class="muted">Loading…</span></div></div></div>
+</div>
+<nav class="tabbar">
+  <a class="tab" href="today.html"><span class="ti">🏠</span>Today</a>
+  <a class="tab" href="close.html"><span class="ti">📑</span>Close</a>
+  <a class="tab" href="stats.html"><span class="ti">📊</span>Stats</a>
+  <a class="tab active" href="reviews.html"><span class="ti">⭐</span>Reviews</a>
+</nav>
+
+<script src="auth.js?v=877759ee"></script>
+<script>
+/* ⭐ REVIEWS — its own page (Sarah 2026-12-31: inside Stats it made her scroll too much). Direct (our review page) + Airbnb / Booking.com
+   (imported monthly). Filters on top, a few reviews a page (5 on a phone, 10 on a computer). Booking.com scores /10: halved on the 5 scale, the /10 beside it. */
+var RV=null, F={flats:[],ch:[],stars:'all',per:'all',from:'',to:'',q:''}, PG=0, PER=window.innerWidth<700?5:10, OPEN={}, SCORES=false;
+var CH=[['direct','Direct'],['airbnb','Airbnb'],['booking','Booking.com']];
+var CATS=[['cleanliness','Cleanliness'],['accuracy','Accuracy'],['checkin','Check-in'],['communication','Communication'],['location','Location'],['value','Value']];
+var ORDER=['8A','17A','28A','Zayed 2000','VW1'];
+function esc(s){ return (s==null?'':String(s)).replace(/[<>&"']/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];}); }
+function r5(r,v){ return v==null?null:(r.scale===10?v/2:v); }
+function chLbl(k){ var x=CH.filter(function(c){return c[0]===k;})[0]; return x?x[1]:k; }
+function avg(rows,get){ var s=0,n=0; rows.forEach(function(r){ var v=get(r); if(v!=null&&!isNaN(v)){s+=+v;n++;} }); return n?s/n:null; }
+function f2(v){ return v==null?'—':(Math.round(v*100)/100).toFixed(2); }
+function stars(v){ if(v==null) return ''; var n=Math.round(v); return '<span style="color:#c83a36;letter-spacing:1px">'+'★★★★★'.slice(0,n)+'</span><span style="color:#e3d3d3;letter-spacing:1px">'+'★★★★★'.slice(0,5-n)+'</span>'; }
+function iso(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function range(){ if(F.per==='custom') return [F.from,F.to]; if(F.per==='all') return ['','']; var d=new Date();
+  if(F.per==='year') return [d.getFullYear()+'-01-01','']; return [iso(new Date(d.getFullYear(),d.getMonth()-(+F.per),1)),'']; }
+function list(){ var g=range(), q=F.q.trim().toLowerCase(); return RV.filter(function(r){
+  if(F.flats.length&&F.flats.indexOf(r.flat)<0) return false; if(F.ch.length&&F.ch.indexOf(r.src)<0) return false;
+  if(g[0]&&r.date<g[0]) return false; if(g[1]&&r.date>g[1]) return false;
+  var o=r5(r,r.overall); if(F.stars==='hi'&&!(o!=null&&o>=4)) return false; if(F.stars==='lo'&&!(o!=null&&o<4)) return false;
+  if(F.stars==='note'&&!r.priv&&!r.improve) return false;
+  return !q||[r.guest,r.pub,r.priv,r.improve,r.reply].join(' ').toLowerCase().indexOf(q)>-1; }); }
+function set(k,v){ F[k]=v; PG=0; render(); }
+function tog(k,v){ var i=F[k].indexOf(v); if(i>-1) F[k].splice(i,1); else F[k].push(v); PG=0; render(); }
+function clearF(){ F={flats:[],ch:[],stars:'all',per:'all',from:'',to:'',q:''}; PG=0; render(); }
+function find(v){ F.q=v; PG=0; body(); }                       // typing redraws the results only — the box keeps its cursor
+function go(d){ PG+=d; body(); var el=document.getElementById('res'); if(el) el.scrollIntoView({block:'start'}); }
+function more(id){ OPEN[id]=!OPEN[id]; body(); }
+function chips(k,opts){ return '<div class="seg"><button class="'+(F[k].length?'':'on')+'" onclick="set(\''+k+'\',[])">All</button>'+
+  opts.map(function(o){ return '<button class="'+(F[k].indexOf(o[0])>-1?'on':'')+'" onclick="tog(\''+k+'\',\''+esc(o[0])+'\')">'+esc(o[1])+'</button>'; }).join('')+'</div>'; }
+function sel(k,opts){ return '<select onchange="set(\''+k+'\',this.value)" aria-label="'+k+'">'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(F[k]===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'; }
+function render(){
+  var have={}; RV.forEach(function(r){ if(r.flat) have[r.flat]=1; });
+  var fl=ORDER.filter(function(f){return have[f];}).concat(Object.keys(have).filter(function(f){return ORDER.indexOf(f)<0;}).sort());
+  document.getElementById('app').innerHTML='<div class="card">'+
+    '<div class="f"><span class="l">Home</span>'+chips('flats',fl.map(function(f){return [f,f];}))+'</div>'+
+    '<div class="f"><span class="l">Channel</span>'+chips('ch',CH)+'</div>'+
+    '<div class="f"><span class="l">Show</span>'+sel('stars',[['all','All ratings'],['hi','4★ and up'],['lo','Below 4★'],['note','With a private note']])+
+      sel('per',[['all','All time'],['2','Last 3 months'],['11','Last 12 months'],['year','This year'],['custom','Choose dates…']])+'</div>'+
+    (F.per==='custom'?'<div class="f"><span class="l">Dates</span><input type="date" aria-label="From" value="'+esc(F.from)+'" onchange="set(\'from\',this.value)"><span class="muted">to</span><input type="date" aria-label="To" value="'+esc(F.to)+'" onchange="set(\'to\',this.value)"></div>':'')+
+    '<div class="f" style="margin-bottom:0"><span class="l">Search</span><input type="search" placeholder="Guest name or a word" value="'+esc(F.q)+'" oninput="find(this.value)"></div></div>'+
+    '<div id="res" style="scroll-margin-top:8px"></div>';
+  body();
+}
+function one(r){ var o=r5(r,r.overall), id=r.src+'|'+r.id, op=OPEN[id];
+  var cs=CATS.filter(function(c){return r.cats&&r.cats[c[0]]!=null;}).map(function(c){return c[1]+' '+f2(r5(r,r.cats[c[0]]));});
+  var ex=r.src==='booking'&&r.extra?Object.keys(r.extra).filter(function(k){return typeof r.extra[k]==='number'&&r.extra[k]<=10||/^\d{1,2}(\.\d+)?$/.test(String(r.extra[k]));}).map(function(k){return esc(k)+' '+esc(r.extra[k]);}):[];
+  var T=function(l,t){ return t?'<div class="rvt">'+(l?'<b class="muted">'+l+'</b> ':'')+'<span class="x">'+esc(!op&&t.length>200?t.slice(0,200)+'…':t)+'</span></div>':''; };
+  var hid=cs.length||ex.length||r.reply||r.bookAgain||r.quoteOk||[r.pub,r.priv,r.improve].some(function(t){return t&&t.length>200;});
+  return '<div class="rv"><div class="rvh"><span><b style="unicode-bidi:isolate">'+esc(r.guest||'Guest')+'</b> · '+esc(r.flat||'—')+' · '+esc(chLbl(r.src))+'</span><span>'+stars(o)+' <b>'+f2(o)+'</b>'+
+    (r.scale===10&&r.overall!=null?' <span class="muted">('+f2(r.overall)+'/10)</span>':'')+'</span></div><div class="muted">'+(r.ci?esc(r.ci)+' → '+esc(r.co):esc(r.date))+'</div>'+
+    T('',r.pub)+T('Private:',r.priv)+T(r.src==='booking'?'Disliked:':'Improve:',r.improve)+
+    (op?T('Our reply:',r.reply)+(cs.length?'<div class="muted" style="margin-top:4px">'+cs.join(' · ')+'</div>':'')+(ex.length?'<div class="muted">'+ex.join(' · ')+' (/10)</div>':'')+
+      (r.bookAgain||r.quoteOk?'<div class="muted">'+(r.bookAgain?'Book directly again: '+esc(r.bookAgain):'')+(r.quoteOk?(r.bookAgain?' · ':'')+'May quote as «'+esc(r.quoteName||r.guest)+'»':'')+'</div>':''):'')+
+    (hid?'<button class="lnk" onclick="more(\''+esc(id)+'\')">'+(op?'Less':'More')+'</button>':'')+'</div>'; }
+function scores(L){ var ks=CH.map(function(c){return c[0];}).filter(function(k){return L.some(function(r){return r.src===k;});});
+  var row=function(lbl,rows,b){ return '<tr'+(b?' style="font-weight:700;border-top:2px solid var(--line)"':'')+'><td>'+lbl+'</td><td>'+rows.length+'</td><td>'+f2(avg(rows,function(r){return r5(r,r.overall);}))+'</td>'+
+    CATS.map(function(c){return '<td>'+f2(avg(rows,function(r){return r5(r,r.cats&&r.cats[c[0]]);}))+'</td>';}).join('')+'</tr>'; };
+  return '<div class="wide"><table class="t"><thead><tr><th>Channel</th><th>Reviews</th><th>Overall</th>'+CATS.map(function(c){return '<th>'+c[1]+'</th>';}).join('')+'</tr></thead><tbody>'+
+    ks.map(function(k){return row(chLbl(k),L.filter(function(r){return r.src===k;}));}).join('')+row('Total',L,true)+'</tbody></table></div>'+
+    '<div class="note">On the 5-star scale; Booking.com\'s /10 scores are halved to compare. — means the channel doesn\'t ask that question.</div>'; }
+function body(){ var L=list(), el=document.getElementById('res'), act=F.flats.length||F.ch.length||F.stars!=='all'||F.per!=='all'||F.q;
+  var clr=act?'<button class="lnk" onclick="clearF()">Clear filters</button>':'';
+  if(!L.length){ el.innerHTML='<div class="card muted">'+(RV.length?'No reviews match these filters. '+clr:'No reviews yet.')+'</div>'; return; }
+  var P=Math.ceil(L.length/PER); PG=Math.max(0,Math.min(PG,P-1)); var a=PG*PER, S=L.slice(a,a+PER);
+  el.innerHTML='<div class="card"><div class="sum"><span><span class="big">'+f2(avg(L,function(r){return r5(r,r.overall);}))+'</span> ★ from <b>'+L.length+'</b> review'+(L.length===1?'':'s')+'</span>'+
+    CH.map(function(c){ var x=L.filter(function(r){return r.src===c[0];}); return x.length?'<span class="muted">'+c[1]+' '+x.length+'</span>':''; }).join('')+
+    '<button class="lnk" onclick="SCORES=!SCORES;body()">'+(SCORES?'Hide scores':'Scores by category')+'</button>'+clr+'</div>'+(SCORES?scores(L):'')+'</div>'+
+    '<div class="card">'+S.map(one).join('')+'<div class="pager"><button onclick="go(-1)"'+(PG?'':' disabled')+'>← Newer</button><span>'+(a+1)+'–'+(a+S.length)+' of '+L.length+'</span><button onclick="go(1)"'+(PG<P-1?'':' disabled')+'>Older →</button></div></div>'; }
+function boot(){ api('props_reviews_all').then(function(j){ if(!j||!j.ok) throw new Error(j&&(j.error||j.code)||'bad reply'); RV=j.reviews||[]; render(); })
+  .catch(function(e){ if(String(e&&e.message)==='AUTH') return; document.getElementById('app').innerHTML='<div class="err">Couldn\'t load the reviews: '+esc(e&&e.message||e)+' <button class="lnk" onclick="boot()">Try again</button></div>'; }); }
+AUTH_ON_LOGIN = boot; if (authGuard()) boot();
+</script>
+</body>
+</html>
